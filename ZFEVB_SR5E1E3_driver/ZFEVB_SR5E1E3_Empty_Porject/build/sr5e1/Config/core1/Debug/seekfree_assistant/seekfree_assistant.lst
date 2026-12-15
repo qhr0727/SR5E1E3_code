@@ -1,0 +1,1797 @@
+   1              		.cpu cortex-m7
+   2              		.arch armv7e-m
+   3              		.fpu fpv5-d16
+   4              		.eabi_attribute 28, 1
+   5              		.eabi_attribute 20, 1
+   6              		.eabi_attribute 21, 1
+   7              		.eabi_attribute 23, 3
+   8              		.eabi_attribute 24, 1
+   9              		.eabi_attribute 25, 1
+  10              		.eabi_attribute 26, 1
+  11              		.eabi_attribute 30, 6
+  12              		.eabi_attribute 34, 1
+  13              		.eabi_attribute 18, 4
+  14              		.file	"seekfree_assistant.c"
+  15              		.text
+  16              	.Ltext0:
+  17              		.cfi_sections	.debug_frame
+  18              		.section	.bss.seekfree_assistant_buffer,"aw",%nobits
+  19              		.align	2
+  22              	seekfree_assistant_buffer:
+  23 0000 00000000 		.space	128
+  23      00000000 
+  23      00000000 
+  23      00000000 
+  23      00000000 
+  24              		.section	.data.seekfree_assistant_fifo,"aw"
+  25              		.align	2
+  28              	seekfree_assistant_fifo:
+  29 0000 00       		.byte	0
+  30 0001 00       		.byte	0
+  31 0002 0000     		.space	2
+  32 0004 00000000 		.word	seekfree_assistant_buffer
+  33 0008 00000000 		.word	0
+  34 000c 00000000 		.word	0
+  35 0010 80000000 		.word	128
+  36 0014 80000000 		.word	128
+  37              		.section	.bss.seekfree_assistant_camera_data,"aw",%nobits
+  38              		.align	2
+  41              	seekfree_assistant_camera_data:
+  42 0000 00000000 		.space	8
+  42      00000000 
+  43              		.section	.bss.seekfree_assistant_camera_dot_data,"aw",%nobits
+  44              		.align	2
+  47              	seekfree_assistant_camera_dot_data:
+  48 0000 00000000 		.space	8
+  48      00000000 
+  49              		.section	.bss.seekfree_assistant_camera_buffer,"aw",%nobits
+  50              		.align	2
+  53              	seekfree_assistant_camera_buffer:
+  54 0000 00000000 		.space	76
+  54      00000000 
+  54      00000000 
+  54      00000000 
+  54      00000000 
+  55              		.global	seekfree_assistant_transfer_callback
+  56              		.section	.data.seekfree_assistant_transfer_callback,"aw"
+  57              		.align	2
+  60              	seekfree_assistant_transfer_callback:
+  61 0000 00000000 		.word	seekfree_assistant_transfer
+  62              		.global	seekfree_assistant_receive_callback
+  63              		.section	.data.seekfree_assistant_receive_callback,"aw"
+  64              		.align	2
+  67              	seekfree_assistant_receive_callback:
+  68 0000 00000000 		.word	seekfree_assistant_receive
+  69              		.global	seekfree_assistant_oscilloscope_data
+  70              		.section	.bss.seekfree_assistant_oscilloscope_data,"aw",%nobits
+  71              		.align	2
+  74              	seekfree_assistant_oscilloscope_data:
+  75 0000 00000000 		.space	36
+  75      00000000 
+  75      00000000 
+  75      00000000 
+  75      00000000 
+  76              		.global	seekfree_assistant_parameter
+  77              		.section	.bss.seekfree_assistant_parameter,"aw",%nobits
+  78              		.align	2
+  81              	seekfree_assistant_parameter:
+  82 0000 00000000 		.space	32
+  82      00000000 
+  82      00000000 
+  82      00000000 
+  82      00000000 
+  83              		.global	seekfree_assistant_parameter_update_flag
+  84              		.section	.bss.seekfree_assistant_parameter_update_flag,"aw",%nobits
+  85              		.align	2
+  88              	seekfree_assistant_parameter_update_flag:
+  89 0000 00000000 		.space	8
+  89      00000000 
+  90              		.section	.text.seekfree_assistant_sum,"ax",%progbits
+  91              		.align	1
+  92              		.p2align 4,,15
+  93              		.syntax unified
+  94              		.thumb
+  95              		.thumb_func
+  97              	seekfree_assistant_sum:
+  98              	.LFB3:
+  99              		.file 1 "seekfree_assistant/seekfree_assistant.c"
+   1:seekfree_assistant/seekfree_assistant.c **** /**************************************************************************************************
+   2:seekfree_assistant/seekfree_assistant.c **** * RT1064DVL6A Opensourec Library 即（RT1064DVL6A 开源库）是一个基于官方 SDK 接口的�
+   3:seekfree_assistant/seekfree_assistant.c **** * Copyright (c) 2022 SEEKFREE 逐飞科技
+   4:seekfree_assistant/seekfree_assistant.c **** *
+   5:seekfree_assistant/seekfree_assistant.c **** * 本文件是 RT1064DVL6A 开源库的一部分
+   6:seekfree_assistant/seekfree_assistant.c **** *
+   7:seekfree_assistant/seekfree_assistant.c **** * RT1064DVL6A 开源库 是免费软件
+   8:seekfree_assistant/seekfree_assistant.c **** * 您可以根据自由软件基金会发布的 GPL（GNU General Public License，即 GNU通用公
+   9:seekfree_assistant/seekfree_assistant.c **** * 即 GPL 的第3版（即 GPL3.0）或（您选择的）任何后来的版本，重新发布和/�
+  10:seekfree_assistant/seekfree_assistant.c **** *
+  11:seekfree_assistant/seekfree_assistant.c **** * 本开源库的发布是希望它能发挥作用，但并未对其作任何的保证
+  12:seekfree_assistant/seekfree_assistant.c **** * 甚至没有隐含的适销性或适合特定用途的保证
+  13:seekfree_assistant/seekfree_assistant.c **** * 更多细节请参见 GPL
+  14:seekfree_assistant/seekfree_assistant.c **** *
+  15:seekfree_assistant/seekfree_assistant.c **** * 您应该在收到本开源库的同时收到一份 GPL 的副本
+  16:seekfree_assistant/seekfree_assistant.c **** * 如果没有，请参阅<https://www.gnu.org/licenses/>
+  17:seekfree_assistant/seekfree_assistant.c **** *
+  18:seekfree_assistant/seekfree_assistant.c **** * 额外注明：
+  19:seekfree_assistant/seekfree_assistant.c **** * 本开源库使用 GPL3.0 开源许可证协议 以上许可申明为译文版本
+  20:seekfree_assistant/seekfree_assistant.c **** * 许可申明英文版在 libraries/doc 文件夹下的 GPL3_permission_statement.txt 文件中
+  21:seekfree_assistant/seekfree_assistant.c **** * 许可证副本在 libraries 文件夹下 即该文件夹下的 LICENSE 文件
+  22:seekfree_assistant/seekfree_assistant.c **** * 欢迎各位使用并传播本程序 但修改内容时必须保留逐飞科技的版权声明（
+  23:seekfree_assistant/seekfree_assistant.c **** *
+  24:seekfree_assistant/seekfree_assistant.c **** * 文件名称          seekfree_assistant
+  25:seekfree_assistant/seekfree_assistant.c **** * 公司名称          成都逐飞科技有限公司
+  26:seekfree_assistant/seekfree_assistant.c **** * 版本信息          查看 libraries/doc 文件夹内 version 文件 版本说明
+  27:seekfree_assistant/seekfree_assistant.c **** * 开发环境          IAR 8.32.4 or MDK 5.33
+  28:seekfree_assistant/seekfree_assistant.c **** * 适用平台          RT1064DVL6A
+  29:seekfree_assistant/seekfree_assistant.c **** * 店铺链接          https://seekfree.taobao.com/
+  30:seekfree_assistant/seekfree_assistant.c **** *
+  31:seekfree_assistant/seekfree_assistant.c **** * 修改记录
+  32:seekfree_assistant/seekfree_assistant.c **** * 日期             作者             备注
+  33:seekfree_assistant/seekfree_assistant.c **** * 2024-1-11        SeekFree         first version
+  34:seekfree_assistant/seekfree_assistant.c **** ***************************************************************************************************
+  35:seekfree_assistant/seekfree_assistant.c **** 
+  36:seekfree_assistant/seekfree_assistant.c **** #include "seekfree_assistant.h"
+  37:seekfree_assistant/seekfree_assistant.c **** 
+  38:seekfree_assistant/seekfree_assistant.c **** #ifndef zf_assert
+  39:seekfree_assistant/seekfree_assistant.c **** #define zf_assert(x)    ((void)(x))
+  40:seekfree_assistant/seekfree_assistant.c **** #endif
+  41:seekfree_assistant/seekfree_assistant.c **** 
+  42:seekfree_assistant/seekfree_assistant.c **** extern uint32 seekfree_assistant_transfer       (const uint8 *buff, uint32 length);
+  43:seekfree_assistant/seekfree_assistant.c **** extern uint32 seekfree_assistant_receive        (uint8 *buff, uint32 length);
+  44:seekfree_assistant/seekfree_assistant.c **** 
+  45:seekfree_assistant/seekfree_assistant.c **** #if (1 == SEEKFREE_ASSISTANT_SET_PARAMETR_ENABLE)
+  46:seekfree_assistant/seekfree_assistant.c **** #include "zf_common_fifo.h"
+  47:seekfree_assistant/seekfree_assistant.c **** static uint8            seekfree_assistant_buffer[SEEKFREE_ASSISTANT_BUFFER_SIZE];                 
+  48:seekfree_assistant/seekfree_assistant.c **** static fifo_obj_struct  seekfree_assistant_fifo =                                                  
+  49:seekfree_assistant/seekfree_assistant.c **** {
+  50:seekfree_assistant/seekfree_assistant.c ****     .buffer    = seekfree_assistant_buffer,
+  51:seekfree_assistant/seekfree_assistant.c ****     .execution = FIFO_IDLE,
+  52:seekfree_assistant/seekfree_assistant.c ****     .type      = FIFO_DATA_8BIT,
+  53:seekfree_assistant/seekfree_assistant.c ****     .head      = 0,
+  54:seekfree_assistant/seekfree_assistant.c ****     .end       = 0,
+  55:seekfree_assistant/seekfree_assistant.c ****     .size      = SEEKFREE_ASSISTANT_BUFFER_SIZE,
+  56:seekfree_assistant/seekfree_assistant.c ****     .max       = SEEKFREE_ASSISTANT_BUFFER_SIZE,
+  57:seekfree_assistant/seekfree_assistant.c **** };
+  58:seekfree_assistant/seekfree_assistant.c **** #endif
+  59:seekfree_assistant/seekfree_assistant.c **** 
+  60:seekfree_assistant/seekfree_assistant.c **** static seekfree_assistant_camera_struct         seekfree_assistant_camera_data;                    
+  61:seekfree_assistant/seekfree_assistant.c **** static seekfree_assistant_camera_dot_struct     seekfree_assistant_camera_dot_data;                
+  62:seekfree_assistant/seekfree_assistant.c **** static seekfree_assistant_camera_buffer_struct  seekfree_assistant_camera_buffer;                  
+  63:seekfree_assistant/seekfree_assistant.c **** 
+  64:seekfree_assistant/seekfree_assistant.c **** seekfree_assistant_transfer_callback_function   seekfree_assistant_transfer_callback = seekfree_ass
+  65:seekfree_assistant/seekfree_assistant.c **** seekfree_assistant_receive_callback_function    seekfree_assistant_receive_callback  = seekfree_ass
+  66:seekfree_assistant/seekfree_assistant.c **** 
+  67:seekfree_assistant/seekfree_assistant.c **** seekfree_assistant_oscilloscope_struct          seekfree_assistant_oscilloscope_data;              
+  68:seekfree_assistant/seekfree_assistant.c **** float   seekfree_assistant_parameter[SEEKFREE_ASSISTANT_SET_PARAMETR_COUNT] = {0};                 
+  69:seekfree_assistant/seekfree_assistant.c **** vuint8  seekfree_assistant_parameter_update_flag[SEEKFREE_ASSISTANT_SET_PARAMETR_COUNT] = {0};     
+  70:seekfree_assistant/seekfree_assistant.c **** 
+  71:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+  72:seekfree_assistant/seekfree_assistant.c **** // 函数简介     逐飞助手求和函数
+  73:seekfree_assistant/seekfree_assistant.c **** // 参数说明     *buffer         需要校验的数据地址
+  74:seekfree_assistant/seekfree_assistant.c **** // 参数说明     length          校验长度
+  75:seekfree_assistant/seekfree_assistant.c **** // 返回参数     uint8           和值
+  76:seekfree_assistant/seekfree_assistant.c **** // 使用示例
+  77:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+  78:seekfree_assistant/seekfree_assistant.c **** static uint8 seekfree_assistant_sum (uint8 *buffer, uint32 length)
+  79:seekfree_assistant/seekfree_assistant.c **** {
+ 100              		.loc 1 79 1
+ 101              		.cfi_startproc
+ 102              		@ args = 0, pretend = 0, frame = 16
+ 103              		@ frame_needed = 0, uses_anonymous_args = 0
+ 104              		@ link register save eliminated.
+ 105 0000 84B0     		sub	sp, sp, #16
+ 106              		.cfi_def_cfa_offset 16
+ 107 0002 0190     		str	r0, [sp, #4]
+ 108 0004 0091     		str	r1, [sp]
+  80:seekfree_assistant/seekfree_assistant.c ****     uint8 temp_sum = 0;
+ 109              		.loc 1 80 11
+ 110 0006 0023     		movs	r3, #0
+ 111 0008 8DF80F30 		strb	r3, [sp, #15]
+  81:seekfree_assistant/seekfree_assistant.c **** 
+  82:seekfree_assistant/seekfree_assistant.c ****     while(length--)
+ 112              		.loc 1 82 10
+ 113 000c 08E0     		b	.L2
+ 114              	.L3:
+  83:seekfree_assistant/seekfree_assistant.c ****     {
+  84:seekfree_assistant/seekfree_assistant.c ****         temp_sum += *buffer++;
+ 115              		.loc 1 84 28
+ 116 000e 019B     		ldr	r3, [sp, #4]
+ 117 0010 5A1C     		adds	r2, r3, #1
+ 118 0012 0192     		str	r2, [sp, #4]
+ 119              		.loc 1 84 21
+ 120 0014 1A78     		ldrb	r2, [r3]	@ zero_extendqisi2
+ 121              		.loc 1 84 18
+ 122 0016 9DF80F30 		ldrb	r3, [sp, #15]
+ 123 001a 1344     		add	r3, r3, r2
+ 124 001c 8DF80F30 		strb	r3, [sp, #15]
+ 125              	.L2:
+  82:seekfree_assistant/seekfree_assistant.c ****     {
+ 126              		.loc 1 82 17
+ 127 0020 009B     		ldr	r3, [sp]
+ 128 0022 5A1E     		subs	r2, r3, #1
+ 129 0024 0092     		str	r2, [sp]
+  82:seekfree_assistant/seekfree_assistant.c ****     {
+ 130              		.loc 1 82 10
+ 131 0026 002B     		cmp	r3, #0
+ 132 0028 F1D1     		bne	.L3
+  85:seekfree_assistant/seekfree_assistant.c ****     }
+  86:seekfree_assistant/seekfree_assistant.c **** 
+  87:seekfree_assistant/seekfree_assistant.c ****     return temp_sum;
+ 133              		.loc 1 87 12
+ 134 002a 9DF80F30 		ldrb	r3, [sp, #15]	@ zero_extendqisi2
+  88:seekfree_assistant/seekfree_assistant.c **** }
+ 135              		.loc 1 88 1
+ 136 002e 1846     		mov	r0, r3
+ 137 0030 04B0     		add	sp, sp, #16
+ 138              		.cfi_def_cfa_offset 0
+ 139              		@ sp needed
+ 140 0032 7047     		bx	lr
+ 141              		.cfi_endproc
+ 142              	.LFE3:
+ 144              		.section	.text.seekfree_assistant_camera_data_send,"ax",%progbits
+ 145              		.align	1
+ 146              		.p2align 4,,15
+ 147              		.global	seekfree_assistant_camera_data_send
+ 148              		.syntax unified
+ 149              		.thumb
+ 150              		.thumb_func
+ 152              	seekfree_assistant_camera_data_send:
+ 153              	.LFB4:
+  89:seekfree_assistant/seekfree_assistant.c **** 
+  90:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+  91:seekfree_assistant/seekfree_assistant.c **** // 函数简介     逐飞助手 图像发送函数
+  92:seekfree_assistant/seekfree_assistant.c **** // 参数说明     camera_type     摄像头类型
+  93:seekfree_assistant/seekfree_assistant.c **** // 参数说明     *image_addr     图像首地址
+  94:seekfree_assistant/seekfree_assistant.c **** // 参数说明     boundary_num    图像中包含边界数量
+  95:seekfree_assistant/seekfree_assistant.c **** // 参数说明     width           图像宽度
+  96:seekfree_assistant/seekfree_assistant.c **** // 参数说明     height          图像高度
+  97:seekfree_assistant/seekfree_assistant.c **** // 返回参数     void
+  98:seekfree_assistant/seekfree_assistant.c **** // 使用示例
+  99:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+ 100:seekfree_assistant/seekfree_assistant.c **** void seekfree_assistant_camera_data_send (seekfree_assistant_image_type_enum camera_type, void *ima
+ 101:seekfree_assistant/seekfree_assistant.c **** {
+ 154              		.loc 1 101 1
+ 155              		.cfi_startproc
+ 156              		@ args = 4, pretend = 0, frame = 16
+ 157              		@ frame_needed = 0, uses_anonymous_args = 0
+ 158 0000 00B5     		push	{lr}
+ 159              		.cfi_def_cfa_offset 4
+ 160              		.cfi_offset 14, -4
+ 161 0002 85B0     		sub	sp, sp, #20
+ 162              		.cfi_def_cfa_offset 24
+ 163 0004 0091     		str	r1, [sp]
+ 164 0006 1146     		mov	r1, r2
+ 165 0008 1A46     		mov	r2, r3
+ 166 000a 0346     		mov	r3, r0
+ 167 000c 8DF80730 		strb	r3, [sp, #7]
+ 168 0010 0B46     		mov	r3, r1
+ 169 0012 8DF80630 		strb	r3, [sp, #6]
+ 170 0016 1346     		mov	r3, r2	@ movhi
+ 171 0018 ADF80430 		strh	r3, [sp, #4]	@ movhi
+ 102:seekfree_assistant/seekfree_assistant.c ****     uint32 image_size = 0;
+ 172              		.loc 1 102 12
+ 173 001c 0023     		movs	r3, #0
+ 174 001e 0393     		str	r3, [sp, #12]
+ 103:seekfree_assistant/seekfree_assistant.c **** 
+ 104:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_data.head           = SEEKFREE_ASSISTANT_SEND_HEAD;
+ 175              		.loc 1 104 51
+ 176 0020 2E4B     		ldr	r3, .L15
+ 177 0022 AA22     		movs	r2, #170
+ 178 0024 1A70     		strb	r2, [r3]
+ 105:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_data.function       = SEEKFREE_ASSISTANT_CAMERA_FUNCTION;
+ 179              		.loc 1 105 51
+ 180 0026 2D4B     		ldr	r3, .L15
+ 181 0028 0222     		movs	r2, #2
+ 182 002a 5A70     		strb	r2, [r3, #1]
+ 106:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_data.camera_type    = (camera_type << 5) | ((image_addr != NULL ? 0 :
+ 183              		.loc 1 106 66
+ 184 002c 9DF80730 		ldrb	r3, [sp, #7]	@ zero_extendqisi2
+ 185 0030 5B01     		lsls	r3, r3, #5
+ 186              		.loc 1 106 72
+ 187 0032 5BB2     		sxtb	r3, r3
+ 188 0034 009A     		ldr	r2, [sp]
+ 189 0036 002A     		cmp	r2, #0
+ 190 0038 01D1     		bne	.L6
+ 191              		.loc 1 106 72 is_stmt 0 discriminator 1
+ 192 003a 1022     		movs	r2, #16
+ 193 003c 00E0     		b	.L7
+ 194              	.L6:
+ 195              		.loc 1 106 72 discriminator 2
+ 196 003e 0022     		movs	r2, #0
+ 197              	.L7:
+ 198              		.loc 1 106 72 discriminator 4
+ 199 0040 1343     		orrs	r3, r3, r2
+ 200 0042 5AB2     		sxtb	r2, r3
+ 201              		.loc 1 106 110 is_stmt 1 discriminator 4
+ 202 0044 9DF90630 		ldrsb	r3, [sp, #6]
+ 203 0048 1343     		orrs	r3, r3, r2
+ 204 004a 5BB2     		sxtb	r3, r3
+ 205 004c DAB2     		uxtb	r2, r3
+ 206              		.loc 1 106 51 discriminator 4
+ 207 004e 234B     		ldr	r3, .L15
+ 208 0050 9A70     		strb	r2, [r3, #2]
+ 107:seekfree_assistant/seekfree_assistant.c ****     // 写入包长度信息，仅包含协议部分
+ 108:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_data.length         = sizeof(seekfree_assistant_camera_struct);
+ 209              		.loc 1 108 51 discriminator 4
+ 210 0052 224B     		ldr	r3, .L15
+ 211 0054 0822     		movs	r2, #8
+ 212 0056 DA70     		strb	r2, [r3, #3]
+ 109:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_data.image_width    = width;
+ 213              		.loc 1 109 51 discriminator 4
+ 214 0058 204A     		ldr	r2, .L15
+ 215 005a BDF80430 		ldrh	r3, [sp, #4]	@ movhi
+ 216 005e 9380     		strh	r3, [r2, #4]	@ movhi
+ 110:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_data.image_height   = height;
+ 217              		.loc 1 110 51 discriminator 4
+ 218 0060 1E4A     		ldr	r2, .L15
+ 219 0062 BDF81830 		ldrh	r3, [sp, #24]	@ movhi
+ 220 0066 D380     		strh	r3, [r2, #6]	@ movhi
+ 111:seekfree_assistant/seekfree_assistant.c **** 
+ 112:seekfree_assistant/seekfree_assistant.c ****     // 首先发送帧头、功能、摄像头类型、以及宽度高度等信息
+ 113:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_transfer_callback((const uint8 *)&seekfree_assistant_camera_data, sizeof(see
+ 221              		.loc 1 113 5 discriminator 4
+ 222 0068 1D4B     		ldr	r3, .L15+4
+ 223 006a 1B68     		ldr	r3, [r3]
+ 224 006c 0821     		movs	r1, #8
+ 225 006e 1B48     		ldr	r0, .L15
+ 226 0070 9847     		blx	r3
+ 227              	.LVL0:
+ 114:seekfree_assistant/seekfree_assistant.c **** 
+ 115:seekfree_assistant/seekfree_assistant.c ****     // 根据摄像头类型计算图像大小
+ 116:seekfree_assistant/seekfree_assistant.c ****     switch(camera_type)
+ 228              		.loc 1 116 5 discriminator 4
+ 229 0072 9DF80730 		ldrb	r3, [sp, #7]	@ zero_extendqisi2
+ 230 0076 032B     		cmp	r3, #3
+ 231 0078 1AD0     		beq	.L8
+ 232              		.loc 1 116 5 is_stmt 0
+ 233 007a 032B     		cmp	r3, #3
+ 234 007c 21DC     		bgt	.L9
+ 235 007e 012B     		cmp	r3, #1
+ 236 0080 02D0     		beq	.L10
+ 237 0082 022B     		cmp	r3, #2
+ 238 0084 0CD0     		beq	.L11
+ 239 0086 1CE0     		b	.L9
+ 240              	.L10:
+ 117:seekfree_assistant/seekfree_assistant.c ****     {
+ 118:seekfree_assistant/seekfree_assistant.c ****         case SEEKFREE_ASSISTANT_OV7725_BIN:
+ 119:seekfree_assistant/seekfree_assistant.c ****         {
+ 120:seekfree_assistant/seekfree_assistant.c ****             image_size = width * height / 8;
+ 241              		.loc 1 120 32 is_stmt 1
+ 242 0088 BDF80430 		ldrh	r3, [sp, #4]
+ 243 008c BDF81820 		ldrh	r2, [sp, #24]
+ 244 0090 02FB03F3 		mul	r3, r2, r3
+ 245              		.loc 1 120 41
+ 246 0094 002B     		cmp	r3, #0
+ 247 0096 00DA     		bge	.L12
+ 248 0098 0733     		adds	r3, r3, #7
+ 249              	.L12:
+ 250 009a DB10     		asrs	r3, r3, #3
+ 251              		.loc 1 120 24
+ 252 009c 0393     		str	r3, [sp, #12]
+ 121:seekfree_assistant/seekfree_assistant.c ****         }break;
+ 253              		.loc 1 121 9
+ 254 009e 10E0     		b	.L9
+ 255              	.L11:
+ 122:seekfree_assistant/seekfree_assistant.c **** 
+ 123:seekfree_assistant/seekfree_assistant.c ****         case SEEKFREE_ASSISTANT_MT9V03X:
+ 124:seekfree_assistant/seekfree_assistant.c ****         {
+ 125:seekfree_assistant/seekfree_assistant.c ****             image_size = width * height;
+ 256              		.loc 1 125 32
+ 257 00a0 BDF80430 		ldrh	r3, [sp, #4]
+ 258 00a4 BDF81820 		ldrh	r2, [sp, #24]
+ 259 00a8 02FB03F3 		mul	r3, r2, r3
+ 260              		.loc 1 125 24
+ 261 00ac 0393     		str	r3, [sp, #12]
+ 126:seekfree_assistant/seekfree_assistant.c ****         }break;
+ 262              		.loc 1 126 9
+ 263 00ae 08E0     		b	.L9
+ 264              	.L8:
+ 127:seekfree_assistant/seekfree_assistant.c **** 
+ 128:seekfree_assistant/seekfree_assistant.c ****         case SEEKFREE_ASSISTANT_SCC8660:
+ 129:seekfree_assistant/seekfree_assistant.c ****         {
+ 130:seekfree_assistant/seekfree_assistant.c ****             image_size = width * height * 2;
+ 265              		.loc 1 130 32
+ 266 00b0 BDF80430 		ldrh	r3, [sp, #4]
+ 267 00b4 BDF81820 		ldrh	r2, [sp, #24]
+ 268 00b8 02FB03F3 		mul	r3, r2, r3
+ 269              		.loc 1 130 41
+ 270 00bc 5B00     		lsls	r3, r3, #1
+ 271              		.loc 1 130 24
+ 272 00be 0393     		str	r3, [sp, #12]
+ 131:seekfree_assistant/seekfree_assistant.c ****         }break;
+ 273              		.loc 1 131 9
+ 274 00c0 00BF     		nop
+ 275              	.L9:
+ 132:seekfree_assistant/seekfree_assistant.c ****     }
+ 133:seekfree_assistant/seekfree_assistant.c **** 
+ 134:seekfree_assistant/seekfree_assistant.c ****     // 发送图像数据
+ 135:seekfree_assistant/seekfree_assistant.c ****     if(NULL != image_addr)
+ 276              		.loc 1 135 7
+ 277 00c2 009B     		ldr	r3, [sp]
+ 278 00c4 002B     		cmp	r3, #0
+ 279 00c6 04D0     		beq	.L14
+ 136:seekfree_assistant/seekfree_assistant.c ****     {
+ 137:seekfree_assistant/seekfree_assistant.c ****         seekfree_assistant_transfer_callback(image_addr, image_size);
+ 280              		.loc 1 137 9
+ 281 00c8 054B     		ldr	r3, .L15+4
+ 282 00ca 1B68     		ldr	r3, [r3]
+ 283 00cc 0399     		ldr	r1, [sp, #12]
+ 284 00ce 0098     		ldr	r0, [sp]
+ 285 00d0 9847     		blx	r3
+ 286              	.LVL1:
+ 287              	.L14:
+ 138:seekfree_assistant/seekfree_assistant.c ****     }
+ 139:seekfree_assistant/seekfree_assistant.c **** }
+ 288              		.loc 1 139 1
+ 289 00d2 00BF     		nop
+ 290 00d4 05B0     		add	sp, sp, #20
+ 291              		.cfi_def_cfa_offset 4
+ 292              		@ sp needed
+ 293 00d6 5DF804FB 		ldr	pc, [sp], #4
+ 294              	.L16:
+ 295 00da 00BF     		.align	2
+ 296              	.L15:
+ 297 00dc 00000000 		.word	seekfree_assistant_camera_data
+ 298 00e0 00000000 		.word	seekfree_assistant_transfer_callback
+ 299              		.cfi_endproc
+ 300              	.LFE4:
+ 302              		.section	.text.seekfree_assistant_camera_dot_send,"ax",%progbits
+ 303              		.align	1
+ 304              		.p2align 4,,15
+ 305              		.global	seekfree_assistant_camera_dot_send
+ 306              		.syntax unified
+ 307              		.thumb
+ 308              		.thumb_func
+ 310              	seekfree_assistant_camera_dot_send:
+ 311              	.LFB5:
+ 140:seekfree_assistant/seekfree_assistant.c **** 
+ 141:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+ 142:seekfree_assistant/seekfree_assistant.c **** // 函数简介     逐飞助手 图像边线绘制函数
+ 143:seekfree_assistant/seekfree_assistant.c **** // 参数说明     boundary_id     边线ID
+ 144:seekfree_assistant/seekfree_assistant.c **** // 参数说明     dot_num         点数量
+ 145:seekfree_assistant/seekfree_assistant.c **** // 参数说明     *dot_x          横坐标数据首地址
+ 146:seekfree_assistant/seekfree_assistant.c **** // 参数说明     *dot_y          纵坐标数据首地址
+ 147:seekfree_assistant/seekfree_assistant.c **** // 参数说明     width           图像宽度
+ 148:seekfree_assistant/seekfree_assistant.c **** // 参数说明     height          图像高度
+ 149:seekfree_assistant/seekfree_assistant.c **** // 返回参数     void
+ 150:seekfree_assistant/seekfree_assistant.c **** // 使用示例
+ 151:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+ 152:seekfree_assistant/seekfree_assistant.c **** void seekfree_assistant_camera_dot_send (seekfree_assistant_camera_buffer_struct *buffer)
+ 153:seekfree_assistant/seekfree_assistant.c **** {
+ 312              		.loc 1 153 1
+ 313              		.cfi_startproc
+ 314              		@ args = 0, pretend = 0, frame = 16
+ 315              		@ frame_needed = 0, uses_anonymous_args = 0
+ 316 0000 00B5     		push	{lr}
+ 317              		.cfi_def_cfa_offset 4
+ 318              		.cfi_offset 14, -4
+ 319 0002 85B0     		sub	sp, sp, #20
+ 320              		.cfi_def_cfa_offset 24
+ 321 0004 0190     		str	r0, [sp, #4]
+ 154:seekfree_assistant/seekfree_assistant.c ****     uint8  i;
+ 155:seekfree_assistant/seekfree_assistant.c ****     uint16 dot_bytes = 0;   // 点字节数量
+ 322              		.loc 1 155 12
+ 323 0006 0023     		movs	r3, #0
+ 324 0008 ADF80C30 		strh	r3, [sp, #12]	@ movhi
+ 156:seekfree_assistant/seekfree_assistant.c **** 
+ 157:seekfree_assistant/seekfree_assistant.c ****     dot_bytes = seekfree_assistant_camera_dot_data.dot_num;
+ 325              		.loc 1 157 15
+ 326 000c 284B     		ldr	r3, .L23
+ 327 000e 9B88     		ldrh	r3, [r3, #4]	@ movhi
+ 328 0010 ADF80C30 		strh	r3, [sp, #12]	@ movhi
+ 158:seekfree_assistant/seekfree_assistant.c **** 
+ 159:seekfree_assistant/seekfree_assistant.c ****     if(seekfree_assistant_camera_dot_data.dot_type & (1 << 5))
+ 329              		.loc 1 159 42
+ 330 0014 264B     		ldr	r3, .L23
+ 331 0016 9B78     		ldrb	r3, [r3, #2]	@ zero_extendqisi2
+ 332              		.loc 1 159 52
+ 333 0018 03F02003 		and	r3, r3, #32
+ 334              		.loc 1 159 7
+ 335 001c 002B     		cmp	r3, #0
+ 336 001e 04D0     		beq	.L18
+ 160:seekfree_assistant/seekfree_assistant.c ****     {
+ 161:seekfree_assistant/seekfree_assistant.c ****         dot_bytes *= 2;
+ 337              		.loc 1 161 19
+ 338 0020 BDF80C30 		ldrh	r3, [sp, #12]	@ movhi
+ 339 0024 5B00     		lsls	r3, r3, #1
+ 340 0026 ADF80C30 		strh	r3, [sp, #12]	@ movhi
+ 341              	.L18:
+ 162:seekfree_assistant/seekfree_assistant.c ****     }
+ 163:seekfree_assistant/seekfree_assistant.c **** 
+ 164:seekfree_assistant/seekfree_assistant.c ****     // 首先发送帧头、功能、边界编号、坐标长度、点个数
+ 165:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_transfer_callback((const uint8 *)&seekfree_assistant_camera_dot_data, sizeof
+ 342              		.loc 1 165 5
+ 343 002a 224B     		ldr	r3, .L23+4
+ 344 002c 1B68     		ldr	r3, [r3]
+ 345 002e 0821     		movs	r1, #8
+ 346 0030 1F48     		ldr	r0, .L23
+ 347 0032 9847     		blx	r3
+ 348              	.LVL2:
+ 166:seekfree_assistant/seekfree_assistant.c **** 
+ 167:seekfree_assistant/seekfree_assistant.c ****     for(i=0; i < SEEKFREE_ASSISTANT_CAMERA_MAX_BOUNDARY; i++)
+ 349              		.loc 1 167 10
+ 350 0034 0023     		movs	r3, #0
+ 351 0036 8DF80F30 		strb	r3, [sp, #15]
+ 352              		.loc 1 167 5
+ 353 003a 30E0     		b	.L19
+ 354              	.L22:
+ 168:seekfree_assistant/seekfree_assistant.c ****     {
+ 169:seekfree_assistant/seekfree_assistant.c ****         // 判断是否发送横坐标数据
+ 170:seekfree_assistant/seekfree_assistant.c ****         if(NULL != buffer->boundary_x[i])
+ 355              		.loc 1 170 38
+ 356 003c 9DF80F30 		ldrb	r3, [sp, #15]	@ zero_extendqisi2
+ 357 0040 019A     		ldr	r2, [sp, #4]
+ 358 0042 0233     		adds	r3, r3, #2
+ 359 0044 9B00     		lsls	r3, r3, #2
+ 360 0046 1344     		add	r3, r3, r2
+ 361 0048 5B68     		ldr	r3, [r3, #4]
+ 362              		.loc 1 170 11
+ 363 004a 002B     		cmp	r3, #0
+ 364 004c 0CD0     		beq	.L20
+ 171:seekfree_assistant/seekfree_assistant.c ****         {
+ 172:seekfree_assistant/seekfree_assistant.c ****             seekfree_assistant_transfer_callback((const uint8 *)buffer->boundary_x[i], dot_bytes);
+ 365              		.loc 1 172 13
+ 366 004e 194B     		ldr	r3, .L23+4
+ 367 0050 1A68     		ldr	r2, [r3]
+ 368 0052 9DF80F30 		ldrb	r3, [sp, #15]	@ zero_extendqisi2
+ 369              		.loc 1 172 83
+ 370 0056 0199     		ldr	r1, [sp, #4]
+ 371 0058 0233     		adds	r3, r3, #2
+ 372 005a 9B00     		lsls	r3, r3, #2
+ 373 005c 0B44     		add	r3, r3, r1
+ 374 005e 5B68     		ldr	r3, [r3, #4]
+ 375              		.loc 1 172 13
+ 376 0060 BDF80C10 		ldrh	r1, [sp, #12]
+ 377 0064 1846     		mov	r0, r3
+ 378 0066 9047     		blx	r2
+ 379              	.LVL3:
+ 380              	.L20:
+ 173:seekfree_assistant/seekfree_assistant.c ****         }
+ 174:seekfree_assistant/seekfree_assistant.c **** 
+ 175:seekfree_assistant/seekfree_assistant.c ****         // 判断是否发送纵坐标数据
+ 176:seekfree_assistant/seekfree_assistant.c ****         if(NULL != buffer->boundary_y[i])
+ 381              		.loc 1 176 38
+ 382 0068 9DF80F30 		ldrb	r3, [sp, #15]	@ zero_extendqisi2
+ 383 006c 019A     		ldr	r2, [sp, #4]
+ 384 006e 0A33     		adds	r3, r3, #10
+ 385 0070 9B00     		lsls	r3, r3, #2
+ 386 0072 1344     		add	r3, r3, r2
+ 387 0074 5B68     		ldr	r3, [r3, #4]
+ 388              		.loc 1 176 11
+ 389 0076 002B     		cmp	r3, #0
+ 390 0078 0CD0     		beq	.L21
+ 177:seekfree_assistant/seekfree_assistant.c ****         {
+ 178:seekfree_assistant/seekfree_assistant.c ****             // 如果没有纵坐标数据，则表示每一行只有一个边界
+ 179:seekfree_assistant/seekfree_assistant.c ****             // 指定了横纵坐标数据，这种方式可以实现同一行多个边界的情况
+ 180:seekfree_assistant/seekfree_assistant.c ****             seekfree_assistant_transfer_callback((const uint8 *)buffer->boundary_y[i], dot_bytes);
+ 391              		.loc 1 180 13
+ 392 007a 0E4B     		ldr	r3, .L23+4
+ 393 007c 1A68     		ldr	r2, [r3]
+ 394 007e 9DF80F30 		ldrb	r3, [sp, #15]	@ zero_extendqisi2
+ 395              		.loc 1 180 83
+ 396 0082 0199     		ldr	r1, [sp, #4]
+ 397 0084 0A33     		adds	r3, r3, #10
+ 398 0086 9B00     		lsls	r3, r3, #2
+ 399 0088 0B44     		add	r3, r3, r1
+ 400 008a 5B68     		ldr	r3, [r3, #4]
+ 401              		.loc 1 180 13
+ 402 008c BDF80C10 		ldrh	r1, [sp, #12]
+ 403 0090 1846     		mov	r0, r3
+ 404 0092 9047     		blx	r2
+ 405              	.LVL4:
+ 406              	.L21:
+ 167:seekfree_assistant/seekfree_assistant.c ****     {
+ 407              		.loc 1 167 59 discriminator 2
+ 408 0094 9DF80F30 		ldrb	r3, [sp, #15]	@ zero_extendqisi2
+ 409 0098 0133     		adds	r3, r3, #1
+ 410 009a 8DF80F30 		strb	r3, [sp, #15]
+ 411              	.L19:
+ 167:seekfree_assistant/seekfree_assistant.c ****     {
+ 412              		.loc 1 167 5 discriminator 1
+ 413 009e 9DF80F30 		ldrb	r3, [sp, #15]	@ zero_extendqisi2
+ 414 00a2 072B     		cmp	r3, #7
+ 415 00a4 CAD9     		bls	.L22
+ 181:seekfree_assistant/seekfree_assistant.c ****         }
+ 182:seekfree_assistant/seekfree_assistant.c ****     }
+ 183:seekfree_assistant/seekfree_assistant.c **** }
+ 416              		.loc 1 183 1
+ 417 00a6 00BF     		nop
+ 418 00a8 00BF     		nop
+ 419 00aa 05B0     		add	sp, sp, #20
+ 420              		.cfi_def_cfa_offset 4
+ 421              		@ sp needed
+ 422 00ac 5DF804FB 		ldr	pc, [sp], #4
+ 423              	.L24:
+ 424              		.align	2
+ 425              	.L23:
+ 426 00b0 00000000 		.word	seekfree_assistant_camera_dot_data
+ 427 00b4 00000000 		.word	seekfree_assistant_transfer_callback
+ 428              		.cfi_endproc
+ 429              	.LFE5:
+ 431              		.section	.text.seekfree_assistant_oscilloscope_send,"ax",%progbits
+ 432              		.align	1
+ 433              		.p2align 4,,15
+ 434              		.global	seekfree_assistant_oscilloscope_send
+ 435              		.syntax unified
+ 436              		.thumb
+ 437              		.thumb_func
+ 439              	seekfree_assistant_oscilloscope_send:
+ 440              	.LFB6:
+ 184:seekfree_assistant/seekfree_assistant.c **** 
+ 185:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+ 186:seekfree_assistant/seekfree_assistant.c **** // 函数简介     逐飞助手 虚拟示波器发送函数
+ 187:seekfree_assistant/seekfree_assistant.c **** // 参数说明     *seekfree_assistant_oscilloscope  示波器数据结构体
+ 188:seekfree_assistant/seekfree_assistant.c **** // 返回参数     void
+ 189:seekfree_assistant/seekfree_assistant.c **** // 使用示例     seekfree_assistant_oscilloscope_send(&seekfree_assistant_oscilloscope_data);
+ 190:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+ 191:seekfree_assistant/seekfree_assistant.c **** void seekfree_assistant_oscilloscope_send (seekfree_assistant_oscilloscope_struct *seekfree_assista
+ 192:seekfree_assistant/seekfree_assistant.c **** {
+ 441              		.loc 1 192 1
+ 442              		.cfi_startproc
+ 443              		@ args = 0, pretend = 0, frame = 16
+ 444              		@ frame_needed = 0, uses_anonymous_args = 0
+ 445 0000 00B5     		push	{lr}
+ 446              		.cfi_def_cfa_offset 4
+ 447              		.cfi_offset 14, -4
+ 448 0002 85B0     		sub	sp, sp, #20
+ 449              		.cfi_def_cfa_offset 24
+ 450 0004 0190     		str	r0, [sp, #4]
+ 193:seekfree_assistant/seekfree_assistant.c ****     uint8 packet_size;
+ 194:seekfree_assistant/seekfree_assistant.c **** 
+ 195:seekfree_assistant/seekfree_assistant.c ****     // 将高四位清空
+ 196:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_oscilloscope->channel_num &= 0x0f;
+ 451              		.loc 1 196 50
+ 452 0006 019B     		ldr	r3, [sp, #4]
+ 453 0008 5B78     		ldrb	r3, [r3, #1]	@ zero_extendqisi2
+ 454 000a 03F00F03 		and	r3, r3, #15
+ 455 000e DAB2     		uxtb	r2, r3
+ 456 0010 019B     		ldr	r3, [sp, #4]
+ 457 0012 5A70     		strb	r2, [r3, #1]
+ 197:seekfree_assistant/seekfree_assistant.c **** 
+ 198:seekfree_assistant/seekfree_assistant.c ****     zf_assert(SEEKFREE_ASSISTANT_SET_OSCILLOSCOPE_COUNT >= seekfree_assistant_oscilloscope->channel
+ 199:seekfree_assistant/seekfree_assistant.c **** 
+ 200:seekfree_assistant/seekfree_assistant.c ****     // 帧头
+ 201:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_oscilloscope->head         = SEEKFREE_ASSISTANT_SEND_HEAD;
+ 458              		.loc 1 201 51
+ 459 0014 019B     		ldr	r3, [sp, #4]
+ 460 0016 AA22     		movs	r2, #170
+ 461 0018 1A70     		strb	r2, [r3]
+ 202:seekfree_assistant/seekfree_assistant.c **** 
+ 203:seekfree_assistant/seekfree_assistant.c ****     // 写入包长度信息
+ 204:seekfree_assistant/seekfree_assistant.c ****     packet_size                         = sizeof(seekfree_assistant_oscilloscope_struct) - (SEEKFRE
+ 462              		.loc 1 204 168
+ 463 001a 019B     		ldr	r3, [sp, #4]
+ 464 001c 5B78     		ldrb	r3, [r3, #1]	@ zero_extendqisi2
+ 465              		.loc 1 204 135
+ 466 001e C3F10803 		rsb	r3, r3, #8
+ 467              		.loc 1 204 90
+ 468 0022 DBB2     		uxtb	r3, r3
+ 469 0024 C3F10903 		rsb	r3, r3, #9
+ 470 0028 DBB2     		uxtb	r3, r3
+ 471              		.loc 1 204 41
+ 472 002a 9B00     		lsls	r3, r3, #2
+ 473 002c 8DF80F30 		strb	r3, [sp, #15]
+ 205:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_oscilloscope->length       = packet_size;
+ 474              		.loc 1 205 51
+ 475 0030 019B     		ldr	r3, [sp, #4]
+ 476 0032 9DF80F20 		ldrb	r2, [sp, #15]
+ 477 0036 DA70     		strb	r2, [r3, #3]
+ 206:seekfree_assistant/seekfree_assistant.c **** 
+ 207:seekfree_assistant/seekfree_assistant.c ****     // 写入功能字与通道数量
+ 208:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_oscilloscope->channel_num |= SEEKFREE_ASSISTANT_CAMERA_OSCILLOSCOPE;
+ 478              		.loc 1 208 50
+ 479 0038 019B     		ldr	r3, [sp, #4]
+ 480 003a 5B78     		ldrb	r3, [r3, #1]	@ zero_extendqisi2
+ 481 003c 43F01003 		orr	r3, r3, #16
+ 482 0040 DAB2     		uxtb	r2, r3
+ 483 0042 019B     		ldr	r3, [sp, #4]
+ 484 0044 5A70     		strb	r2, [r3, #1]
+ 209:seekfree_assistant/seekfree_assistant.c **** 
+ 210:seekfree_assistant/seekfree_assistant.c ****     // 和校验计算
+ 211:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_oscilloscope->check_sum    = 0;
+ 485              		.loc 1 211 51
+ 486 0046 019B     		ldr	r3, [sp, #4]
+ 487 0048 0022     		movs	r2, #0
+ 488 004a 9A70     		strb	r2, [r3, #2]
+ 212:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_oscilloscope->check_sum    = seekfree_assistant_sum((uint8 *)seekfree_assist
+ 489              		.loc 1 212 53
+ 490 004c 9DF80F30 		ldrb	r3, [sp, #15]	@ zero_extendqisi2
+ 491 0050 1946     		mov	r1, r3
+ 492 0052 0198     		ldr	r0, [sp, #4]
+ 493 0054 FFF7FEFF 		bl	seekfree_assistant_sum
+ 494 0058 0346     		mov	r3, r0
+ 495 005a 1A46     		mov	r2, r3
+ 496              		.loc 1 212 51
+ 497 005c 019B     		ldr	r3, [sp, #4]
+ 498 005e 9A70     		strb	r2, [r3, #2]
+ 213:seekfree_assistant/seekfree_assistant.c **** 
+ 214:seekfree_assistant/seekfree_assistant.c ****     // 数据在调用本函数之前，由用户将需要发送的数据写入seekfree_assistant_o
+ 215:seekfree_assistant/seekfree_assistant.c **** 
+ 216:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_transfer_callback((const uint8 *)seekfree_assistant_oscilloscope, packet_siz
+ 499              		.loc 1 216 5
+ 500 0060 054B     		ldr	r3, .L26
+ 501 0062 1B68     		ldr	r3, [r3]
+ 502 0064 9DF80F20 		ldrb	r2, [sp, #15]	@ zero_extendqisi2
+ 503 0068 1146     		mov	r1, r2
+ 504 006a 0198     		ldr	r0, [sp, #4]
+ 505 006c 9847     		blx	r3
+ 506              	.LVL5:
+ 217:seekfree_assistant/seekfree_assistant.c **** }
+ 507              		.loc 1 217 1
+ 508 006e 00BF     		nop
+ 509 0070 05B0     		add	sp, sp, #20
+ 510              		.cfi_def_cfa_offset 4
+ 511              		@ sp needed
+ 512 0072 5DF804FB 		ldr	pc, [sp], #4
+ 513              	.L27:
+ 514 0076 00BF     		.align	2
+ 515              	.L26:
+ 516 0078 00000000 		.word	seekfree_assistant_transfer_callback
+ 517              		.cfi_endproc
+ 518              	.LFE6:
+ 520              		.section	.text.seekfree_assistant_camera_information_config,"ax",%progbits
+ 521              		.align	1
+ 522              		.p2align 4,,15
+ 523              		.global	seekfree_assistant_camera_information_config
+ 524              		.syntax unified
+ 525              		.thumb
+ 526              		.thumb_func
+ 528              	seekfree_assistant_camera_information_config:
+ 529              	.LFB7:
+ 218:seekfree_assistant/seekfree_assistant.c **** 
+ 219:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+ 220:seekfree_assistant/seekfree_assistant.c **** // 函数简介     逐飞助手图像信息配置函数
+ 221:seekfree_assistant/seekfree_assistant.c **** // 参数说明     camera_type     图像类型
+ 222:seekfree_assistant/seekfree_assistant.c **** // 参数说明     image_addr      图像地址    如果传递NULL参数则表示只发送边线�
+ 223:seekfree_assistant/seekfree_assistant.c **** // 参数说明     width           图像宽度
+ 224:seekfree_assistant/seekfree_assistant.c **** // 参数说明     height          图像高度
+ 225:seekfree_assistant/seekfree_assistant.c **** // 返回参数     void
+ 226:seekfree_assistant/seekfree_assistant.c **** // 使用示例                     seekfree_assistant_camera_information_config(SEEKFREE_ASSISTANT
+ 227:seekfree_assistant/seekfree_assistant.c **** // 备注信息
+ 228:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+ 229:seekfree_assistant/seekfree_assistant.c **** void seekfree_assistant_camera_information_config (seekfree_assistant_image_type_enum camera_type, 
+ 230:seekfree_assistant/seekfree_assistant.c **** {
+ 530              		.loc 1 230 1
+ 531              		.cfi_startproc
+ 532              		@ args = 0, pretend = 0, frame = 16
+ 533              		@ frame_needed = 0, uses_anonymous_args = 0
+ 534              		@ link register save eliminated.
+ 535 0000 84B0     		sub	sp, sp, #16
+ 536              		.cfi_def_cfa_offset 16
+ 537 0002 0291     		str	r1, [sp, #8]
+ 538 0004 1146     		mov	r1, r2
+ 539 0006 1A46     		mov	r2, r3
+ 540 0008 0346     		mov	r3, r0
+ 541 000a 8DF80F30 		strb	r3, [sp, #15]
+ 542 000e 0B46     		mov	r3, r1	@ movhi
+ 543 0010 ADF80C30 		strh	r3, [sp, #12]	@ movhi
+ 544 0014 1346     		mov	r3, r2	@ movhi
+ 545 0016 ADF80630 		strh	r3, [sp, #6]	@ movhi
+ 231:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_dot_data.head       = SEEKFREE_ASSISTANT_SEND_HEAD;
+ 546              		.loc 1 231 51
+ 547 001a 0D4B     		ldr	r3, .L29
+ 548 001c AA22     		movs	r2, #170
+ 549 001e 1A70     		strb	r2, [r3]
+ 232:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_dot_data.function   = SEEKFREE_ASSISTANT_CAMERA_DOT_FUNCTION;
+ 550              		.loc 1 232 51
+ 551 0020 0B4B     		ldr	r3, .L29
+ 552 0022 0322     		movs	r2, #3
+ 553 0024 5A70     		strb	r2, [r3, #1]
+ 233:seekfree_assistant/seekfree_assistant.c ****     // 写入包长度信息
+ 234:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_dot_data.length     = sizeof(seekfree_assistant_camera_dot_struct);
+ 554              		.loc 1 234 51
+ 555 0026 0A4B     		ldr	r3, .L29
+ 556 0028 0822     		movs	r2, #8
+ 557 002a DA70     		strb	r2, [r3, #3]
+ 235:seekfree_assistant/seekfree_assistant.c **** 
+ 236:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_buffer.camera_type  = camera_type;
+ 558              		.loc 1 236 51
+ 559 002c 094A     		ldr	r2, .L29+4
+ 560 002e 9DF80F30 		ldrb	r3, [sp, #15]
+ 561 0032 1372     		strb	r3, [r2, #8]
+ 237:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_buffer.image_addr   = image_addr;
+ 562              		.loc 1 237 51
+ 563 0034 074A     		ldr	r2, .L29+4
+ 564 0036 029B     		ldr	r3, [sp, #8]
+ 565 0038 1360     		str	r3, [r2]
+ 238:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_buffer.width        = width;
+ 566              		.loc 1 238 51
+ 567 003a 064A     		ldr	r2, .L29+4
+ 568 003c BDF80C30 		ldrh	r3, [sp, #12]	@ movhi
+ 569 0040 9380     		strh	r3, [r2, #4]	@ movhi
+ 239:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_buffer.height       = height;
+ 570              		.loc 1 239 51
+ 571 0042 044A     		ldr	r2, .L29+4
+ 572 0044 BDF80630 		ldrh	r3, [sp, #6]	@ movhi
+ 573 0048 D380     		strh	r3, [r2, #6]	@ movhi
+ 240:seekfree_assistant/seekfree_assistant.c **** }
+ 574              		.loc 1 240 1
+ 575 004a 00BF     		nop
+ 576 004c 04B0     		add	sp, sp, #16
+ 577              		.cfi_def_cfa_offset 0
+ 578              		@ sp needed
+ 579 004e 7047     		bx	lr
+ 580              	.L30:
+ 581              		.align	2
+ 582              	.L29:
+ 583 0050 00000000 		.word	seekfree_assistant_camera_dot_data
+ 584 0054 00000000 		.word	seekfree_assistant_camera_buffer
+ 585              		.cfi_endproc
+ 586              	.LFE7:
+ 588              		.section	.text.seekfree_assistant_camera_boundary_config,"ax",%progbits
+ 589              		.align	1
+ 590              		.p2align 4,,15
+ 591              		.global	seekfree_assistant_camera_boundary_config
+ 592              		.syntax unified
+ 593              		.thumb
+ 594              		.thumb_func
+ 596              	seekfree_assistant_camera_boundary_config:
+ 597              	.LFB8:
+ 241:seekfree_assistant/seekfree_assistant.c **** 
+ 242:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+ 243:seekfree_assistant/seekfree_assistant.c **** // 函数简介     逐飞助手图像边线发送配置函数
+ 244:seekfree_assistant/seekfree_assistant.c **** // 参数说明     boundary_type   边界类型
+ 245:seekfree_assistant/seekfree_assistant.c **** // 参数说明     dot_num         一条边界有多少个点
+ 246:seekfree_assistant/seekfree_assistant.c **** // 参数说明     dot_x1          存放边线1横坐标的地址  如果传递NULL参数则表�
+ 247:seekfree_assistant/seekfree_assistant.c **** // 参数说明     dot_x2          存放边线2横坐标的地址  如果传递NULL参数则表�
+ 248:seekfree_assistant/seekfree_assistant.c **** // 参数说明     dot_x3          存放边线3横坐标的地址  如果传递NULL参数则表�
+ 249:seekfree_assistant/seekfree_assistant.c **** // 参数说明     dot_y1          存放边线1纵坐标的地址  如果传递NULL参数则表�
+ 250:seekfree_assistant/seekfree_assistant.c **** // 参数说明     dot_y2          存放边线2纵坐标的地址  如果传递NULL参数则表�
+ 251:seekfree_assistant/seekfree_assistant.c **** // 参数说明     dot_y3          存放边线3纵坐标的地址  如果传递NULL参数则表�
+ 252:seekfree_assistant/seekfree_assistant.c **** // 返回参数     void
+ 253:seekfree_assistant/seekfree_assistant.c **** // 使用示例                     seekfree_assistant_camera_config(X_BOUNDARY, MT9V03X_H, x1_boun
+ 254:seekfree_assistant/seekfree_assistant.c **** // 使用示例                     seekfree_assistant_camera_config(Y_BOUNDARY, MT9V03X_W, NULL, N
+ 255:seekfree_assistant/seekfree_assistant.c **** // 使用示例                     seekfree_assistant_camera_config(XY_BOUNDARY, 160, xy_x1_bounda
+ 256:seekfree_assistant/seekfree_assistant.c **** // 备注信息
+ 257:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+ 258:seekfree_assistant/seekfree_assistant.c **** void seekfree_assistant_camera_boundary_config (seekfree_assistant_boundary_type_enum boundary_type
+ 259:seekfree_assistant/seekfree_assistant.c **** {
+ 598              		.loc 1 259 1
+ 599              		.cfi_startproc
+ 600              		@ args = 16, pretend = 0, frame = 24
+ 601              		@ frame_needed = 0, uses_anonymous_args = 0
+ 602              		@ link register save eliminated.
+ 603 0000 86B0     		sub	sp, sp, #24
+ 604              		.cfi_def_cfa_offset 24
+ 605 0002 0292     		str	r2, [sp, #8]
+ 606 0004 0193     		str	r3, [sp, #4]
+ 607 0006 0346     		mov	r3, r0
+ 608 0008 8DF80F30 		strb	r3, [sp, #15]
+ 609 000c 0B46     		mov	r3, r1	@ movhi
+ 610 000e ADF80C30 		strh	r3, [sp, #12]	@ movhi
+ 260:seekfree_assistant/seekfree_assistant.c ****     uint8 i = 0;
+ 611              		.loc 1 260 11
+ 612 0012 0023     		movs	r3, #0
+ 613 0014 8DF81730 		strb	r3, [sp, #23]
+ 261:seekfree_assistant/seekfree_assistant.c ****     uint8 boundary_num = 0;
+ 614              		.loc 1 261 11
+ 615 0018 0023     		movs	r3, #0
+ 616 001a 8DF81630 		strb	r3, [sp, #22]
+ 262:seekfree_assistant/seekfree_assistant.c ****     uint8 boundary_data_type = 0;
+ 617              		.loc 1 262 11
+ 618 001e 0023     		movs	r3, #0
+ 619 0020 8DF81530 		strb	r3, [sp, #21]
+ 263:seekfree_assistant/seekfree_assistant.c **** 
+ 264:seekfree_assistant/seekfree_assistant.c ****     // 检查图像发送缓冲区是否准备就绪, 调用此函数之前需要先调用seekfree_
+ 265:seekfree_assistant/seekfree_assistant.c ****     zf_assert(0 != seekfree_assistant_camera_buffer.camera_type);
+ 266:seekfree_assistant/seekfree_assistant.c **** 
+ 267:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_dot_data.dot_num    = dot_num;
+ 620              		.loc 1 267 51
+ 621 0024 B04A     		ldr	r2, .L56
+ 622 0026 BDF80C30 		ldrh	r3, [sp, #12]	@ movhi
+ 623 002a 9380     		strh	r3, [r2, #4]	@ movhi
+ 268:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_dot_data.valid_flag = 0;
+ 624              		.loc 1 268 51
+ 625 002c AE4B     		ldr	r3, .L56
+ 626 002e 0022     		movs	r2, #0
+ 627 0030 9A71     		strb	r2, [r3, #6]
+ 269:seekfree_assistant/seekfree_assistant.c ****     for(i = 0; i < 3; i++)
+ 628              		.loc 1 269 11
+ 629 0032 0023     		movs	r3, #0
+ 630 0034 8DF81730 		strb	r3, [sp, #23]
+ 631              		.loc 1 269 5
+ 632 0038 14E0     		b	.L32
+ 633              	.L33:
+ 270:seekfree_assistant/seekfree_assistant.c ****     {
+ 271:seekfree_assistant/seekfree_assistant.c ****         seekfree_assistant_camera_buffer.boundary_x[i] = NULL;
+ 634              		.loc 1 271 52 discriminator 3
+ 635 003a 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 636              		.loc 1 271 56 discriminator 3
+ 637 003e AB4A     		ldr	r2, .L56+4
+ 638 0040 0233     		adds	r3, r3, #2
+ 639 0042 9B00     		lsls	r3, r3, #2
+ 640 0044 1344     		add	r3, r3, r2
+ 641 0046 0022     		movs	r2, #0
+ 642 0048 5A60     		str	r2, [r3, #4]
+ 272:seekfree_assistant/seekfree_assistant.c ****         seekfree_assistant_camera_buffer.boundary_y[i] = NULL;
+ 643              		.loc 1 272 52 discriminator 3
+ 644 004a 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 645              		.loc 1 272 56 discriminator 3
+ 646 004e A74A     		ldr	r2, .L56+4
+ 647 0050 0A33     		adds	r3, r3, #10
+ 648 0052 9B00     		lsls	r3, r3, #2
+ 649 0054 1344     		add	r3, r3, r2
+ 650 0056 0022     		movs	r2, #0
+ 651 0058 5A60     		str	r2, [r3, #4]
+ 269:seekfree_assistant/seekfree_assistant.c ****     for(i = 0; i < 3; i++)
+ 652              		.loc 1 269 24 discriminator 3
+ 653 005a 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 654 005e 0133     		adds	r3, r3, #1
+ 655 0060 8DF81730 		strb	r3, [sp, #23]
+ 656              	.L32:
+ 269:seekfree_assistant/seekfree_assistant.c ****     for(i = 0; i < 3; i++)
+ 657              		.loc 1 269 5 discriminator 1
+ 658 0064 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 659 0068 022B     		cmp	r3, #2
+ 660 006a E6D9     		bls	.L33
+ 273:seekfree_assistant/seekfree_assistant.c ****     }
+ 274:seekfree_assistant/seekfree_assistant.c **** 
+ 275:seekfree_assistant/seekfree_assistant.c ****     switch(boundary_type)
+ 661              		.loc 1 275 5
+ 662 006c 9DF80F30 		ldrb	r3, [sp, #15]	@ zero_extendqisi2
+ 663 0070 032B     		cmp	r3, #3
+ 664 0072 00F23E81 		bhi	.L34
+ 665 0076 01A2     		adr	r2, .L36
+ 666 0078 52F823F0 		ldr	pc, [r2, r3, lsl #2]
+ 667              		.p2align 2
+ 668              	.L36:
+ 669 007c 8D000000 		.word	.L39+1
+ 670 0080 3B010000 		.word	.L38+1
+ 671 0084 E9010000 		.word	.L37+1
+ 672 0088 F3020000 		.word	.L34+1
+ 673              		.p2align 1
+ 674              	.L39:
+ 276:seekfree_assistant/seekfree_assistant.c ****     {
+ 277:seekfree_assistant/seekfree_assistant.c ****         case X_BOUNDARY:
+ 278:seekfree_assistant/seekfree_assistant.c ****         {
+ 279:seekfree_assistant/seekfree_assistant.c ****             if(NULL != dot_x1)
+ 675              		.loc 1 279 15
+ 676 008c 029B     		ldr	r3, [sp, #8]
+ 677 008e 002B     		cmp	r3, #0
+ 678 0090 16D0     		beq	.L40
+ 280:seekfree_assistant/seekfree_assistant.c ****             {
+ 281:seekfree_assistant/seekfree_assistant.c ****                 boundary_num++;
+ 679              		.loc 1 281 29
+ 680 0092 9DF81630 		ldrb	r3, [sp, #22]	@ zero_extendqisi2
+ 681 0096 0133     		adds	r3, r3, #1
+ 682 0098 8DF81630 		strb	r3, [sp, #22]
+ 282:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_dot_data.valid_flag |= 1 << 0;
+ 683              		.loc 1 282 63
+ 684 009c 924B     		ldr	r3, .L56
+ 685 009e 9B79     		ldrb	r3, [r3, #6]	@ zero_extendqisi2
+ 686 00a0 43F00103 		orr	r3, r3, #1
+ 687 00a4 DAB2     		uxtb	r2, r3
+ 688 00a6 904B     		ldr	r3, .L56
+ 689 00a8 9A71     		strb	r2, [r3, #6]
+ 283:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_buffer.boundary_x[i++] = dot_x1;
+ 690              		.loc 1 283 62
+ 691 00aa 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 692 00ae 5A1C     		adds	r2, r3, #1
+ 693 00b0 8DF81720 		strb	r2, [sp, #23]
+ 694              		.loc 1 283 66
+ 695 00b4 8D4A     		ldr	r2, .L56+4
+ 696 00b6 0233     		adds	r3, r3, #2
+ 697 00b8 9B00     		lsls	r3, r3, #2
+ 698 00ba 1344     		add	r3, r3, r2
+ 699 00bc 029A     		ldr	r2, [sp, #8]
+ 700 00be 5A60     		str	r2, [r3, #4]
+ 701              	.L40:
+ 284:seekfree_assistant/seekfree_assistant.c ****             }
+ 285:seekfree_assistant/seekfree_assistant.c ****             if(NULL != dot_x2)
+ 702              		.loc 1 285 15
+ 703 00c0 019B     		ldr	r3, [sp, #4]
+ 704 00c2 002B     		cmp	r3, #0
+ 705 00c4 16D0     		beq	.L41
+ 286:seekfree_assistant/seekfree_assistant.c ****             {
+ 287:seekfree_assistant/seekfree_assistant.c ****                 boundary_num++;
+ 706              		.loc 1 287 29
+ 707 00c6 9DF81630 		ldrb	r3, [sp, #22]	@ zero_extendqisi2
+ 708 00ca 0133     		adds	r3, r3, #1
+ 709 00cc 8DF81630 		strb	r3, [sp, #22]
+ 288:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_dot_data.valid_flag |= 1 << 1;
+ 710              		.loc 1 288 63
+ 711 00d0 854B     		ldr	r3, .L56
+ 712 00d2 9B79     		ldrb	r3, [r3, #6]	@ zero_extendqisi2
+ 713 00d4 43F00203 		orr	r3, r3, #2
+ 714 00d8 DAB2     		uxtb	r2, r3
+ 715 00da 834B     		ldr	r3, .L56
+ 716 00dc 9A71     		strb	r2, [r3, #6]
+ 289:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_buffer.boundary_x[i++] = dot_x2;
+ 717              		.loc 1 289 62
+ 718 00de 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 719 00e2 5A1C     		adds	r2, r3, #1
+ 720 00e4 8DF81720 		strb	r2, [sp, #23]
+ 721              		.loc 1 289 66
+ 722 00e8 804A     		ldr	r2, .L56+4
+ 723 00ea 0233     		adds	r3, r3, #2
+ 724 00ec 9B00     		lsls	r3, r3, #2
+ 725 00ee 1344     		add	r3, r3, r2
+ 726 00f0 019A     		ldr	r2, [sp, #4]
+ 727 00f2 5A60     		str	r2, [r3, #4]
+ 728              	.L41:
+ 290:seekfree_assistant/seekfree_assistant.c ****             }
+ 291:seekfree_assistant/seekfree_assistant.c ****             if(NULL != dot_x3)
+ 729              		.loc 1 291 15
+ 730 00f4 069B     		ldr	r3, [sp, #24]
+ 731 00f6 002B     		cmp	r3, #0
+ 732 00f8 16D0     		beq	.L42
+ 292:seekfree_assistant/seekfree_assistant.c ****             {
+ 293:seekfree_assistant/seekfree_assistant.c ****                 boundary_num++;
+ 733              		.loc 1 293 29
+ 734 00fa 9DF81630 		ldrb	r3, [sp, #22]	@ zero_extendqisi2
+ 735 00fe 0133     		adds	r3, r3, #1
+ 736 0100 8DF81630 		strb	r3, [sp, #22]
+ 294:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_dot_data.valid_flag |= 1 << 2;
+ 737              		.loc 1 294 63
+ 738 0104 784B     		ldr	r3, .L56
+ 739 0106 9B79     		ldrb	r3, [r3, #6]	@ zero_extendqisi2
+ 740 0108 43F00403 		orr	r3, r3, #4
+ 741 010c DAB2     		uxtb	r2, r3
+ 742 010e 764B     		ldr	r3, .L56
+ 743 0110 9A71     		strb	r2, [r3, #6]
+ 295:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_buffer.boundary_x[i++] = dot_x3;
+ 744              		.loc 1 295 62
+ 745 0112 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 746 0116 5A1C     		adds	r2, r3, #1
+ 747 0118 8DF81720 		strb	r2, [sp, #23]
+ 748              		.loc 1 295 66
+ 749 011c 734A     		ldr	r2, .L56+4
+ 750 011e 0233     		adds	r3, r3, #2
+ 751 0120 9B00     		lsls	r3, r3, #2
+ 752 0122 1344     		add	r3, r3, r2
+ 753 0124 069A     		ldr	r2, [sp, #24]
+ 754 0126 5A60     		str	r2, [r3, #4]
+ 755              	.L42:
+ 296:seekfree_assistant/seekfree_assistant.c ****             }
+ 297:seekfree_assistant/seekfree_assistant.c **** 
+ 298:seekfree_assistant/seekfree_assistant.c ****             if(255 < seekfree_assistant_camera_buffer.height)
+ 756              		.loc 1 298 54
+ 757 0128 704B     		ldr	r3, .L56+4
+ 758 012a DB88     		ldrh	r3, [r3, #6]
+ 759              		.loc 1 298 15
+ 760 012c FF2B     		cmp	r3, #255
+ 761 012e 40F2D680 		bls	.L53
+ 299:seekfree_assistant/seekfree_assistant.c ****             {
+ 300:seekfree_assistant/seekfree_assistant.c ****                 boundary_data_type = 1;
+ 762              		.loc 1 300 36
+ 763 0132 0123     		movs	r3, #1
+ 764 0134 8DF81530 		strb	r3, [sp, #21]
+ 301:seekfree_assistant/seekfree_assistant.c ****             }
+ 302:seekfree_assistant/seekfree_assistant.c ****         }break;
+ 765              		.loc 1 302 9
+ 766 0138 D1E0     		b	.L53
+ 767              	.L38:
+ 303:seekfree_assistant/seekfree_assistant.c **** 
+ 304:seekfree_assistant/seekfree_assistant.c ****         case Y_BOUNDARY:
+ 305:seekfree_assistant/seekfree_assistant.c ****         {
+ 306:seekfree_assistant/seekfree_assistant.c ****             if(NULL != dot_y1)
+ 768              		.loc 1 306 15
+ 769 013a 079B     		ldr	r3, [sp, #28]
+ 770 013c 002B     		cmp	r3, #0
+ 771 013e 16D0     		beq	.L44
+ 307:seekfree_assistant/seekfree_assistant.c ****             {
+ 308:seekfree_assistant/seekfree_assistant.c ****                 boundary_num++;
+ 772              		.loc 1 308 29
+ 773 0140 9DF81630 		ldrb	r3, [sp, #22]	@ zero_extendqisi2
+ 774 0144 0133     		adds	r3, r3, #1
+ 775 0146 8DF81630 		strb	r3, [sp, #22]
+ 309:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_dot_data.valid_flag |= 1 << 0;
+ 776              		.loc 1 309 63
+ 777 014a 674B     		ldr	r3, .L56
+ 778 014c 9B79     		ldrb	r3, [r3, #6]	@ zero_extendqisi2
+ 779 014e 43F00103 		orr	r3, r3, #1
+ 780 0152 DAB2     		uxtb	r2, r3
+ 781 0154 644B     		ldr	r3, .L56
+ 782 0156 9A71     		strb	r2, [r3, #6]
+ 310:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_buffer.boundary_y[i++] = dot_y1;
+ 783              		.loc 1 310 62
+ 784 0158 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 785 015c 5A1C     		adds	r2, r3, #1
+ 786 015e 8DF81720 		strb	r2, [sp, #23]
+ 787              		.loc 1 310 66
+ 788 0162 624A     		ldr	r2, .L56+4
+ 789 0164 0A33     		adds	r3, r3, #10
+ 790 0166 9B00     		lsls	r3, r3, #2
+ 791 0168 1344     		add	r3, r3, r2
+ 792 016a 079A     		ldr	r2, [sp, #28]
+ 793 016c 5A60     		str	r2, [r3, #4]
+ 794              	.L44:
+ 311:seekfree_assistant/seekfree_assistant.c ****             }
+ 312:seekfree_assistant/seekfree_assistant.c ****             if(NULL != dot_y2)
+ 795              		.loc 1 312 15
+ 796 016e 089B     		ldr	r3, [sp, #32]
+ 797 0170 002B     		cmp	r3, #0
+ 798 0172 16D0     		beq	.L45
+ 313:seekfree_assistant/seekfree_assistant.c ****             {
+ 314:seekfree_assistant/seekfree_assistant.c ****                 boundary_num++;
+ 799              		.loc 1 314 29
+ 800 0174 9DF81630 		ldrb	r3, [sp, #22]	@ zero_extendqisi2
+ 801 0178 0133     		adds	r3, r3, #1
+ 802 017a 8DF81630 		strb	r3, [sp, #22]
+ 315:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_dot_data.valid_flag |= 1 << 1;
+ 803              		.loc 1 315 63
+ 804 017e 5A4B     		ldr	r3, .L56
+ 805 0180 9B79     		ldrb	r3, [r3, #6]	@ zero_extendqisi2
+ 806 0182 43F00203 		orr	r3, r3, #2
+ 807 0186 DAB2     		uxtb	r2, r3
+ 808 0188 574B     		ldr	r3, .L56
+ 809 018a 9A71     		strb	r2, [r3, #6]
+ 316:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_buffer.boundary_y[i++] = dot_y2;
+ 810              		.loc 1 316 62
+ 811 018c 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 812 0190 5A1C     		adds	r2, r3, #1
+ 813 0192 8DF81720 		strb	r2, [sp, #23]
+ 814              		.loc 1 316 66
+ 815 0196 554A     		ldr	r2, .L56+4
+ 816 0198 0A33     		adds	r3, r3, #10
+ 817 019a 9B00     		lsls	r3, r3, #2
+ 818 019c 1344     		add	r3, r3, r2
+ 819 019e 089A     		ldr	r2, [sp, #32]
+ 820 01a0 5A60     		str	r2, [r3, #4]
+ 821              	.L45:
+ 317:seekfree_assistant/seekfree_assistant.c ****             }
+ 318:seekfree_assistant/seekfree_assistant.c ****             if(NULL != dot_y3)
+ 822              		.loc 1 318 15
+ 823 01a2 099B     		ldr	r3, [sp, #36]
+ 824 01a4 002B     		cmp	r3, #0
+ 825 01a6 16D0     		beq	.L46
+ 319:seekfree_assistant/seekfree_assistant.c ****             {
+ 320:seekfree_assistant/seekfree_assistant.c ****                 boundary_num++;
+ 826              		.loc 1 320 29
+ 827 01a8 9DF81630 		ldrb	r3, [sp, #22]	@ zero_extendqisi2
+ 828 01ac 0133     		adds	r3, r3, #1
+ 829 01ae 8DF81630 		strb	r3, [sp, #22]
+ 321:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_dot_data.valid_flag |= 1 << 2;
+ 830              		.loc 1 321 63
+ 831 01b2 4D4B     		ldr	r3, .L56
+ 832 01b4 9B79     		ldrb	r3, [r3, #6]	@ zero_extendqisi2
+ 833 01b6 43F00403 		orr	r3, r3, #4
+ 834 01ba DAB2     		uxtb	r2, r3
+ 835 01bc 4A4B     		ldr	r3, .L56
+ 836 01be 9A71     		strb	r2, [r3, #6]
+ 322:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_buffer.boundary_y[i++] = dot_y3;
+ 837              		.loc 1 322 62
+ 838 01c0 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 839 01c4 5A1C     		adds	r2, r3, #1
+ 840 01c6 8DF81720 		strb	r2, [sp, #23]
+ 841              		.loc 1 322 66
+ 842 01ca 484A     		ldr	r2, .L56+4
+ 843 01cc 0A33     		adds	r3, r3, #10
+ 844 01ce 9B00     		lsls	r3, r3, #2
+ 845 01d0 1344     		add	r3, r3, r2
+ 846 01d2 099A     		ldr	r2, [sp, #36]
+ 847 01d4 5A60     		str	r2, [r3, #4]
+ 848              	.L46:
+ 323:seekfree_assistant/seekfree_assistant.c ****             }
+ 324:seekfree_assistant/seekfree_assistant.c **** 
+ 325:seekfree_assistant/seekfree_assistant.c ****             if(255 < seekfree_assistant_camera_buffer.width)
+ 849              		.loc 1 325 54
+ 850 01d6 454B     		ldr	r3, .L56+4
+ 851 01d8 9B88     		ldrh	r3, [r3, #4]
+ 852              		.loc 1 325 15
+ 853 01da FF2B     		cmp	r3, #255
+ 854 01dc 40F28180 		bls	.L54
+ 326:seekfree_assistant/seekfree_assistant.c ****             {
+ 327:seekfree_assistant/seekfree_assistant.c ****                 boundary_data_type = 1;
+ 855              		.loc 1 327 36
+ 856 01e0 0123     		movs	r3, #1
+ 857 01e2 8DF81530 		strb	r3, [sp, #21]
+ 328:seekfree_assistant/seekfree_assistant.c ****             }
+ 329:seekfree_assistant/seekfree_assistant.c ****         }break;
+ 858              		.loc 1 329 9
+ 859 01e6 7CE0     		b	.L54
+ 860              	.L37:
+ 330:seekfree_assistant/seekfree_assistant.c **** 
+ 331:seekfree_assistant/seekfree_assistant.c ****         case XY_BOUNDARY:
+ 332:seekfree_assistant/seekfree_assistant.c ****         {
+ 333:seekfree_assistant/seekfree_assistant.c ****             if((NULL != dot_x1) && (NULL != dot_y1))
+ 861              		.loc 1 333 15
+ 862 01e8 029B     		ldr	r3, [sp, #8]
+ 863 01ea 002B     		cmp	r3, #0
+ 864 01ec 21D0     		beq	.L48
+ 865              		.loc 1 333 33 discriminator 1
+ 866 01ee 079B     		ldr	r3, [sp, #28]
+ 867 01f0 002B     		cmp	r3, #0
+ 868 01f2 1ED0     		beq	.L48
+ 334:seekfree_assistant/seekfree_assistant.c ****             {
+ 335:seekfree_assistant/seekfree_assistant.c ****                 boundary_num++;
+ 869              		.loc 1 335 29
+ 870 01f4 9DF81630 		ldrb	r3, [sp, #22]	@ zero_extendqisi2
+ 871 01f8 0133     		adds	r3, r3, #1
+ 872 01fa 8DF81630 		strb	r3, [sp, #22]
+ 336:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_dot_data.valid_flag |= 1 << 0;
+ 873              		.loc 1 336 63
+ 874 01fe 3A4B     		ldr	r3, .L56
+ 875 0200 9B79     		ldrb	r3, [r3, #6]	@ zero_extendqisi2
+ 876 0202 43F00103 		orr	r3, r3, #1
+ 877 0206 DAB2     		uxtb	r2, r3
+ 878 0208 374B     		ldr	r3, .L56
+ 879 020a 9A71     		strb	r2, [r3, #6]
+ 337:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_buffer.boundary_x[i]   = dot_x1;
+ 880              		.loc 1 337 60
+ 881 020c 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 882              		.loc 1 337 66
+ 883 0210 364A     		ldr	r2, .L56+4
+ 884 0212 0233     		adds	r3, r3, #2
+ 885 0214 9B00     		lsls	r3, r3, #2
+ 886 0216 1344     		add	r3, r3, r2
+ 887 0218 029A     		ldr	r2, [sp, #8]
+ 888 021a 5A60     		str	r2, [r3, #4]
+ 338:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_buffer.boundary_y[i++] = dot_y1;
+ 889              		.loc 1 338 62
+ 890 021c 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 891 0220 5A1C     		adds	r2, r3, #1
+ 892 0222 8DF81720 		strb	r2, [sp, #23]
+ 893              		.loc 1 338 66
+ 894 0226 314A     		ldr	r2, .L56+4
+ 895 0228 0A33     		adds	r3, r3, #10
+ 896 022a 9B00     		lsls	r3, r3, #2
+ 897 022c 1344     		add	r3, r3, r2
+ 898 022e 079A     		ldr	r2, [sp, #28]
+ 899 0230 5A60     		str	r2, [r3, #4]
+ 900              	.L48:
+ 339:seekfree_assistant/seekfree_assistant.c ****             }
+ 340:seekfree_assistant/seekfree_assistant.c ****             if((NULL != dot_x2) && (NULL != dot_y2))
+ 901              		.loc 1 340 15
+ 902 0232 019B     		ldr	r3, [sp, #4]
+ 903 0234 002B     		cmp	r3, #0
+ 904 0236 21D0     		beq	.L49
+ 905              		.loc 1 340 33 discriminator 1
+ 906 0238 089B     		ldr	r3, [sp, #32]
+ 907 023a 002B     		cmp	r3, #0
+ 908 023c 1ED0     		beq	.L49
+ 341:seekfree_assistant/seekfree_assistant.c ****             {
+ 342:seekfree_assistant/seekfree_assistant.c ****                 boundary_num++;
+ 909              		.loc 1 342 29
+ 910 023e 9DF81630 		ldrb	r3, [sp, #22]	@ zero_extendqisi2
+ 911 0242 0133     		adds	r3, r3, #1
+ 912 0244 8DF81630 		strb	r3, [sp, #22]
+ 343:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_dot_data.valid_flag |= 1 << 1;
+ 913              		.loc 1 343 63
+ 914 0248 274B     		ldr	r3, .L56
+ 915 024a 9B79     		ldrb	r3, [r3, #6]	@ zero_extendqisi2
+ 916 024c 43F00203 		orr	r3, r3, #2
+ 917 0250 DAB2     		uxtb	r2, r3
+ 918 0252 254B     		ldr	r3, .L56
+ 919 0254 9A71     		strb	r2, [r3, #6]
+ 344:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_buffer.boundary_x[i]   = dot_x2;
+ 920              		.loc 1 344 60
+ 921 0256 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 922              		.loc 1 344 66
+ 923 025a 244A     		ldr	r2, .L56+4
+ 924 025c 0233     		adds	r3, r3, #2
+ 925 025e 9B00     		lsls	r3, r3, #2
+ 926 0260 1344     		add	r3, r3, r2
+ 927 0262 019A     		ldr	r2, [sp, #4]
+ 928 0264 5A60     		str	r2, [r3, #4]
+ 345:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_buffer.boundary_y[i++] = dot_y2;
+ 929              		.loc 1 345 62
+ 930 0266 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 931 026a 5A1C     		adds	r2, r3, #1
+ 932 026c 8DF81720 		strb	r2, [sp, #23]
+ 933              		.loc 1 345 66
+ 934 0270 1E4A     		ldr	r2, .L56+4
+ 935 0272 0A33     		adds	r3, r3, #10
+ 936 0274 9B00     		lsls	r3, r3, #2
+ 937 0276 1344     		add	r3, r3, r2
+ 938 0278 089A     		ldr	r2, [sp, #32]
+ 939 027a 5A60     		str	r2, [r3, #4]
+ 940              	.L49:
+ 346:seekfree_assistant/seekfree_assistant.c ****             }
+ 347:seekfree_assistant/seekfree_assistant.c ****             if((NULL != dot_x3) && (NULL != dot_y3))
+ 941              		.loc 1 347 15
+ 942 027c 069B     		ldr	r3, [sp, #24]
+ 943 027e 002B     		cmp	r3, #0
+ 944 0280 21D0     		beq	.L50
+ 945              		.loc 1 347 33 discriminator 1
+ 946 0282 099B     		ldr	r3, [sp, #36]
+ 947 0284 002B     		cmp	r3, #0
+ 948 0286 1ED0     		beq	.L50
+ 348:seekfree_assistant/seekfree_assistant.c ****             {
+ 349:seekfree_assistant/seekfree_assistant.c ****                 boundary_num++;
+ 949              		.loc 1 349 29
+ 950 0288 9DF81630 		ldrb	r3, [sp, #22]	@ zero_extendqisi2
+ 951 028c 0133     		adds	r3, r3, #1
+ 952 028e 8DF81630 		strb	r3, [sp, #22]
+ 350:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_dot_data.valid_flag |= 1 << 2;
+ 953              		.loc 1 350 63
+ 954 0292 154B     		ldr	r3, .L56
+ 955 0294 9B79     		ldrb	r3, [r3, #6]	@ zero_extendqisi2
+ 956 0296 43F00403 		orr	r3, r3, #4
+ 957 029a DAB2     		uxtb	r2, r3
+ 958 029c 124B     		ldr	r3, .L56
+ 959 029e 9A71     		strb	r2, [r3, #6]
+ 351:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_buffer.boundary_x[i]   = dot_x3;
+ 960              		.loc 1 351 60
+ 961 02a0 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 962              		.loc 1 351 66
+ 963 02a4 114A     		ldr	r2, .L56+4
+ 964 02a6 0233     		adds	r3, r3, #2
+ 965 02a8 9B00     		lsls	r3, r3, #2
+ 966 02aa 1344     		add	r3, r3, r2
+ 967 02ac 069A     		ldr	r2, [sp, #24]
+ 968 02ae 5A60     		str	r2, [r3, #4]
+ 352:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_camera_buffer.boundary_y[i++] = dot_y3;
+ 969              		.loc 1 352 62
+ 970 02b0 9DF81730 		ldrb	r3, [sp, #23]	@ zero_extendqisi2
+ 971 02b4 5A1C     		adds	r2, r3, #1
+ 972 02b6 8DF81720 		strb	r2, [sp, #23]
+ 973              		.loc 1 352 66
+ 974 02ba 0C4A     		ldr	r2, .L56+4
+ 975 02bc 0A33     		adds	r3, r3, #10
+ 976 02be 9B00     		lsls	r3, r3, #2
+ 977 02c0 1344     		add	r3, r3, r2
+ 978 02c2 099A     		ldr	r2, [sp, #36]
+ 979 02c4 5A60     		str	r2, [r3, #4]
+ 980              	.L50:
+ 353:seekfree_assistant/seekfree_assistant.c ****             }
+ 354:seekfree_assistant/seekfree_assistant.c **** 
+ 355:seekfree_assistant/seekfree_assistant.c ****             if((255 < seekfree_assistant_camera_buffer.width) || (255 < seekfree_assistant_camera_b
+ 981              		.loc 1 355 55
+ 982 02c6 094B     		ldr	r3, .L56+4
+ 983 02c8 9B88     		ldrh	r3, [r3, #4]
+ 984              		.loc 1 355 15
+ 985 02ca FF2B     		cmp	r3, #255
+ 986 02cc 03D8     		bhi	.L51
+ 987              		.loc 1 355 105 discriminator 1
+ 988 02ce 074B     		ldr	r3, .L56+4
+ 989 02d0 DB88     		ldrh	r3, [r3, #6]
+ 990              		.loc 1 355 63 discriminator 1
+ 991 02d2 FF2B     		cmp	r3, #255
+ 992 02d4 0CD9     		bls	.L55
+ 993              	.L51:
+ 356:seekfree_assistant/seekfree_assistant.c ****             {
+ 357:seekfree_assistant/seekfree_assistant.c ****                 boundary_data_type = 1;
+ 994              		.loc 1 357 36
+ 995 02d6 0123     		movs	r3, #1
+ 996 02d8 8DF81530 		strb	r3, [sp, #21]
+ 358:seekfree_assistant/seekfree_assistant.c ****             }
+ 359:seekfree_assistant/seekfree_assistant.c ****         }break;
+ 997              		.loc 1 359 9
+ 998 02dc 08E0     		b	.L55
+ 999              	.L53:
+ 302:seekfree_assistant/seekfree_assistant.c **** 
+ 1000              		.loc 1 302 9
+ 1001 02de 00BF     		nop
+ 1002 02e0 07E0     		b	.L34
+ 1003              	.L54:
+ 329:seekfree_assistant/seekfree_assistant.c **** 
+ 1004              		.loc 1 329 9
+ 1005 02e2 00BF     		nop
+ 1006 02e4 05E0     		b	.L34
+ 1007              	.L57:
+ 1008 02e6 00BF     		.align	2
+ 1009              	.L56:
+ 1010 02e8 00000000 		.word	seekfree_assistant_camera_dot_data
+ 1011 02ec 00000000 		.word	seekfree_assistant_camera_buffer
+ 1012              	.L55:
+ 1013              		.loc 1 359 9
+ 1014 02f0 00BF     		nop
+ 1015              	.L34:
+ 360:seekfree_assistant/seekfree_assistant.c **** 
+ 361:seekfree_assistant/seekfree_assistant.c ****         case NO_BOUNDARY:break;
+ 362:seekfree_assistant/seekfree_assistant.c ****     }
+ 363:seekfree_assistant/seekfree_assistant.c **** 
+ 364:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_dot_data.dot_type   = (boundary_type << 6) | (boundary_data_type << 5
+ 1016              		.loc 1 364 68
+ 1017 02f2 9DF80F30 		ldrb	r3, [sp, #15]	@ zero_extendqisi2
+ 1018 02f6 9B01     		lsls	r3, r3, #6
+ 1019              		.loc 1 364 74
+ 1020 02f8 5AB2     		sxtb	r2, r3
+ 1021              		.loc 1 364 96
+ 1022 02fa 9DF81530 		ldrb	r3, [sp, #21]	@ zero_extendqisi2
+ 1023 02fe 5B01     		lsls	r3, r3, #5
+ 1024              		.loc 1 364 74
+ 1025 0300 5BB2     		sxtb	r3, r3
+ 1026 0302 1343     		orrs	r3, r3, r2
+ 1027 0304 5AB2     		sxtb	r2, r3
+ 1028              		.loc 1 364 102
+ 1029 0306 9DF91630 		ldrsb	r3, [sp, #22]
+ 1030 030a 1343     		orrs	r3, r3, r2
+ 1031 030c 5BB2     		sxtb	r3, r3
+ 1032 030e DAB2     		uxtb	r2, r3
+ 1033              		.loc 1 364 51
+ 1034 0310 024B     		ldr	r3, .L58
+ 1035 0312 9A70     		strb	r2, [r3, #2]
+ 365:seekfree_assistant/seekfree_assistant.c **** }
+ 1036              		.loc 1 365 1
+ 1037 0314 00BF     		nop
+ 1038 0316 06B0     		add	sp, sp, #24
+ 1039              		.cfi_def_cfa_offset 0
+ 1040              		@ sp needed
+ 1041 0318 7047     		bx	lr
+ 1042              	.L59:
+ 1043 031a 00BF     		.align	2
+ 1044              	.L58:
+ 1045 031c 00000000 		.word	seekfree_assistant_camera_dot_data
+ 1046              		.cfi_endproc
+ 1047              	.LFE8:
+ 1049              		.section	.text.seekfree_assistant_camera_send,"ax",%progbits
+ 1050              		.align	1
+ 1051              		.p2align 4,,15
+ 1052              		.global	seekfree_assistant_camera_send
+ 1053              		.syntax unified
+ 1054              		.thumb
+ 1055              		.thumb_func
+ 1057              	seekfree_assistant_camera_send:
+ 1058              	.LFB9:
+ 366:seekfree_assistant/seekfree_assistant.c **** 
+ 367:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+ 368:seekfree_assistant/seekfree_assistant.c **** // 函数简介     逐飞助手发送摄像头图像
+ 369:seekfree_assistant/seekfree_assistant.c **** // 参数说明     void
+ 370:seekfree_assistant/seekfree_assistant.c **** // 返回参数     void
+ 371:seekfree_assistant/seekfree_assistant.c **** // 使用示例
+ 372:seekfree_assistant/seekfree_assistant.c **** // 备注信息     在调用图像发送函数之前，请务必调用一次seekfree_assistant_cam
+ 373:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+ 374:seekfree_assistant/seekfree_assistant.c **** void seekfree_assistant_camera_send (void)
+ 375:seekfree_assistant/seekfree_assistant.c **** {
+ 1059              		.loc 1 375 1
+ 1060              		.cfi_startproc
+ 1061              		@ args = 0, pretend = 0, frame = 0
+ 1062              		@ frame_needed = 0, uses_anonymous_args = 0
+ 1063 0000 10B5     		push	{r4, lr}
+ 1064              		.cfi_def_cfa_offset 8
+ 1065              		.cfi_offset 4, -8
+ 1066              		.cfi_offset 14, -4
+ 1067 0002 82B0     		sub	sp, sp, #8
+ 1068              		.cfi_def_cfa_offset 16
+ 376:seekfree_assistant/seekfree_assistant.c ****     // 检查图像发送缓冲区是否准备就绪
+ 377:seekfree_assistant/seekfree_assistant.c ****     zf_assert(0 != seekfree_assistant_camera_buffer.camera_type);
+ 378:seekfree_assistant/seekfree_assistant.c **** 
+ 379:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_camera_data_send(seekfree_assistant_camera_buffer.camera_type, seekfree_assi
+ 1069              		.loc 1 379 5
+ 1070 0004 0E4B     		ldr	r3, .L63
+ 1071 0006 187A     		ldrb	r0, [r3, #8]	@ zero_extendqisi2
+ 1072 0008 0D4B     		ldr	r3, .L63
+ 1073 000a 1968     		ldr	r1, [r3]
+ 1074              		.loc 1 379 166
+ 1075 000c 0D4B     		ldr	r3, .L63+4
+ 1076 000e 9B78     		ldrb	r3, [r3, #2]	@ zero_extendqisi2
+ 1077              		.loc 1 379 5
+ 1078 0010 03F00F03 		and	r3, r3, #15
+ 1079 0014 DAB2     		uxtb	r2, r3
+ 1080 0016 0A4B     		ldr	r3, .L63
+ 1081 0018 9C88     		ldrh	r4, [r3, #4]
+ 1082 001a 094B     		ldr	r3, .L63
+ 1083 001c DB88     		ldrh	r3, [r3, #6]
+ 1084 001e 0093     		str	r3, [sp]
+ 1085 0020 2346     		mov	r3, r4
+ 1086 0022 FFF7FEFF 		bl	seekfree_assistant_camera_data_send
+ 380:seekfree_assistant/seekfree_assistant.c **** 
+ 381:seekfree_assistant/seekfree_assistant.c ****     if(seekfree_assistant_camera_dot_data.dot_type & 0x0f)
+ 1087              		.loc 1 381 42
+ 1088 0026 074B     		ldr	r3, .L63+4
+ 1089 0028 9B78     		ldrb	r3, [r3, #2]	@ zero_extendqisi2
+ 1090              		.loc 1 381 52
+ 1091 002a 03F00F03 		and	r3, r3, #15
+ 1092              		.loc 1 381 7
+ 1093 002e 002B     		cmp	r3, #0
+ 1094 0030 02D0     		beq	.L62
+ 382:seekfree_assistant/seekfree_assistant.c ****     {
+ 383:seekfree_assistant/seekfree_assistant.c ****         seekfree_assistant_camera_dot_send(&seekfree_assistant_camera_buffer);
+ 1095              		.loc 1 383 9
+ 1096 0032 0348     		ldr	r0, .L63
+ 1097 0034 FFF7FEFF 		bl	seekfree_assistant_camera_dot_send
+ 1098              	.L62:
+ 384:seekfree_assistant/seekfree_assistant.c ****     }
+ 385:seekfree_assistant/seekfree_assistant.c **** }
+ 1099              		.loc 1 385 1
+ 1100 0038 00BF     		nop
+ 1101 003a 02B0     		add	sp, sp, #8
+ 1102              		.cfi_def_cfa_offset 8
+ 1103              		@ sp needed
+ 1104 003c 10BD     		pop	{r4, pc}
+ 1105              	.L64:
+ 1106 003e 00BF     		.align	2
+ 1107              	.L63:
+ 1108 0040 00000000 		.word	seekfree_assistant_camera_buffer
+ 1109 0044 00000000 		.word	seekfree_assistant_camera_dot_data
+ 1110              		.cfi_endproc
+ 1111              	.LFE9:
+ 1113              		.section	.text.seekfree_assistant_data_analysis,"ax",%progbits
+ 1114              		.align	1
+ 1115              		.p2align 4,,15
+ 1116              		.global	seekfree_assistant_data_analysis
+ 1117              		.syntax unified
+ 1118              		.thumb
+ 1119              		.thumb_func
+ 1121              	seekfree_assistant_data_analysis:
+ 1122              	.LFB10:
+ 386:seekfree_assistant/seekfree_assistant.c **** 
+ 387:seekfree_assistant/seekfree_assistant.c **** 
+ 388:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+ 389:seekfree_assistant/seekfree_assistant.c **** // 函数简介     逐飞助手解析接收到的数据
+ 390:seekfree_assistant/seekfree_assistant.c **** // 参数说明     void
+ 391:seekfree_assistant/seekfree_assistant.c **** // 返回参数     void
+ 392:seekfree_assistant/seekfree_assistant.c **** // 使用示例     函数只需要放到周期运行的PIT中断或者主循环即可
+ 393:seekfree_assistant/seekfree_assistant.c **** //-------------------------------------------------------------------------------------------------
+ 394:seekfree_assistant/seekfree_assistant.c **** #if (1 == SEEKFREE_ASSISTANT_SET_PARAMETR_ENABLE)
+ 395:seekfree_assistant/seekfree_assistant.c **** void seekfree_assistant_data_analysis (void)
+ 396:seekfree_assistant/seekfree_assistant.c **** {
+ 1123              		.loc 1 396 1
+ 1124              		.cfi_startproc
+ 1125              		@ args = 0, pretend = 0, frame = 144
+ 1126              		@ frame_needed = 0, uses_anonymous_args = 0
+ 1127 0000 00B5     		push	{lr}
+ 1128              		.cfi_def_cfa_offset 4
+ 1129              		.cfi_offset 14, -4
+ 1130 0002 A5B0     		sub	sp, sp, #148
+ 1131              		.cfi_def_cfa_offset 152
+ 397:seekfree_assistant/seekfree_assistant.c ****     uint8  temp_sum;
+ 398:seekfree_assistant/seekfree_assistant.c ****     uint32 read_length;
+ 399:seekfree_assistant/seekfree_assistant.c ****     seekfree_assistant_parameter_struct *receive_packet;
+ 400:seekfree_assistant/seekfree_assistant.c **** 
+ 401:seekfree_assistant/seekfree_assistant.c ****     // 这里使用uint32进行定义，目的是为了保证数组四字节对齐
+ 402:seekfree_assistant/seekfree_assistant.c ****     uint32  temp_buffer[SEEKFREE_ASSISTANT_BUFFER_SIZE / 4];
+ 403:seekfree_assistant/seekfree_assistant.c **** 
+ 404:seekfree_assistant/seekfree_assistant.c ****     // 尝试读取数据, 如果不是自定义的传输方式则从接收回调中读取数据
+ 405:seekfree_assistant/seekfree_assistant.c ****     read_length = seekfree_assistant_receive_callback((uint8 *)temp_buffer, SEEKFREE_ASSISTANT_BUFF
+ 1132              		.loc 1 405 19
+ 1133 0004 2B4B     		ldr	r3, .L72
+ 1134 0006 1B68     		ldr	r3, [r3]
+ 1135 0008 01AA     		add	r2, sp, #4
+ 1136 000a 8021     		movs	r1, #128
+ 1137 000c 1046     		mov	r0, r2
+ 1138 000e 9847     		blx	r3
+ 1139              	.LVL6:
+ 1140 0010 0346     		mov	r3, r0
+ 1141              		.loc 1 405 17
+ 1142 0012 2193     		str	r3, [sp, #132]
+ 406:seekfree_assistant/seekfree_assistant.c ****     if(read_length)
+ 1143              		.loc 1 406 8
+ 1144 0014 219B     		ldr	r3, [sp, #132]
+ 1145              		.loc 1 406 7
+ 1146 0016 002B     		cmp	r3, #0
+ 1147 0018 41D0     		beq	.L67
+ 407:seekfree_assistant/seekfree_assistant.c ****     {
+ 408:seekfree_assistant/seekfree_assistant.c ****         // 将读取到的数据写入FIFO
+ 409:seekfree_assistant/seekfree_assistant.c ****         fifo_write_buffer(&seekfree_assistant_fifo, (uint8 *)temp_buffer, read_length);
+ 1148              		.loc 1 409 9
+ 1149 001a 219A     		ldr	r2, [sp, #132]
+ 1150 001c 01AB     		add	r3, sp, #4
+ 1151 001e 1946     		mov	r1, r3
+ 1152 0020 2548     		ldr	r0, .L72+4
+ 1153 0022 FFF7FEFF 		bl	fifo_write_buffer
+ 410:seekfree_assistant/seekfree_assistant.c ****     }
+ 411:seekfree_assistant/seekfree_assistant.c **** 
+ 412:seekfree_assistant/seekfree_assistant.c ****     while(sizeof(seekfree_assistant_parameter_struct) <= fifo_used(&seekfree_assistant_fifo))
+ 1154              		.loc 1 412 10
+ 1155 0026 3AE0     		b	.L67
+ 1156              	.L71:
+ 413:seekfree_assistant/seekfree_assistant.c ****     {
+ 414:seekfree_assistant/seekfree_assistant.c ****         read_length = sizeof(seekfree_assistant_parameter_struct);
+ 1157              		.loc 1 414 21
+ 1158 0028 0823     		movs	r3, #8
+ 1159 002a 2193     		str	r3, [sp, #132]
+ 415:seekfree_assistant/seekfree_assistant.c ****         fifo_read_buffer(&seekfree_assistant_fifo, (uint8 *)temp_buffer, &read_length, FIFO_READ_ON
+ 1160              		.loc 1 415 9
+ 1161 002c 21AA     		add	r2, sp, #132
+ 1162 002e 01A9     		add	r1, sp, #4
+ 1163 0030 0123     		movs	r3, #1
+ 1164 0032 2148     		ldr	r0, .L72+4
+ 1165 0034 FFF7FEFF 		bl	fifo_read_buffer
+ 416:seekfree_assistant/seekfree_assistant.c **** 
+ 417:seekfree_assistant/seekfree_assistant.c ****         if(SEEKFREE_ASSISTANT_RECEIVE_HEAD != ((uint8 *)temp_buffer)[0])
+ 1166              		.loc 1 417 57
+ 1167 0038 01AB     		add	r3, sp, #4
+ 1168              		.loc 1 417 69
+ 1169 003a 1B78     		ldrb	r3, [r3]	@ zero_extendqisi2
+ 1170              		.loc 1 417 11
+ 1171 003c 552B     		cmp	r3, #85
+ 1172 003e 02D0     		beq	.L68
+ 418:seekfree_assistant/seekfree_assistant.c ****         {
+ 419:seekfree_assistant/seekfree_assistant.c ****             // 没有帧头则从FIFO中去掉第一个数据
+ 420:seekfree_assistant/seekfree_assistant.c ****             read_length = 1;
+ 1173              		.loc 1 420 25
+ 1174 0040 0123     		movs	r3, #1
+ 1175 0042 2193     		str	r3, [sp, #132]
+ 1176 0044 25E0     		b	.L69
+ 1177              	.L68:
+ 421:seekfree_assistant/seekfree_assistant.c ****         }
+ 422:seekfree_assistant/seekfree_assistant.c ****         else
+ 423:seekfree_assistant/seekfree_assistant.c ****         {
+ 424:seekfree_assistant/seekfree_assistant.c ****             // 找到帧头
+ 425:seekfree_assistant/seekfree_assistant.c ****             receive_packet = (seekfree_assistant_parameter_struct *)temp_buffer;
+ 1178              		.loc 1 425 28
+ 1179 0046 01AB     		add	r3, sp, #4
+ 1180 0048 2393     		str	r3, [sp, #140]
+ 426:seekfree_assistant/seekfree_assistant.c ****             temp_sum = receive_packet->check_sum;
+ 1181              		.loc 1 426 22
+ 1182 004a 239B     		ldr	r3, [sp, #140]
+ 1183 004c DB78     		ldrb	r3, [r3, #3]
+ 1184 004e 8DF88B30 		strb	r3, [sp, #139]
+ 427:seekfree_assistant/seekfree_assistant.c ****             receive_packet->check_sum = 0;
+ 1185              		.loc 1 427 39
+ 1186 0052 239B     		ldr	r3, [sp, #140]
+ 1187 0054 0022     		movs	r2, #0
+ 1188 0056 DA70     		strb	r2, [r3, #3]
+ 428:seekfree_assistant/seekfree_assistant.c ****             if(temp_sum == seekfree_assistant_sum((uint8 *)temp_buffer, sizeof(seekfree_assistant_p
+ 1189              		.loc 1 428 28
+ 1190 0058 01AB     		add	r3, sp, #4
+ 1191 005a 0821     		movs	r1, #8
+ 1192 005c 1846     		mov	r0, r3
+ 1193 005e FFF7FEFF 		bl	seekfree_assistant_sum
+ 1194 0062 0346     		mov	r3, r0
+ 1195 0064 1A46     		mov	r2, r3
+ 1196              		.loc 1 428 15
+ 1197 0066 9DF88B30 		ldrb	r3, [sp, #139]	@ zero_extendqisi2
+ 1198 006a 9342     		cmp	r3, r2
+ 1199 006c 0FD1     		bne	.L70
+ 429:seekfree_assistant/seekfree_assistant.c ****             {
+ 430:seekfree_assistant/seekfree_assistant.c ****                 // 和校验成功保存数据
+ 431:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_parameter[receive_packet->channel - 1] = receive_packet->data;
+ 1200              		.loc 1 431 60
+ 1201 006e 239B     		ldr	r3, [sp, #140]
+ 1202 0070 9B78     		ldrb	r3, [r3, #2]	@ zero_extendqisi2
+ 1203              		.loc 1 431 70
+ 1204 0072 013B     		subs	r3, r3, #1
+ 1205              		.loc 1 431 91
+ 1206 0074 239A     		ldr	r2, [sp, #140]
+ 1207 0076 5268     		ldr	r2, [r2, #4]	@ float
+ 1208              		.loc 1 431 75
+ 1209 0078 1049     		ldr	r1, .L72+8
+ 1210 007a 9B00     		lsls	r3, r3, #2
+ 1211 007c 0B44     		add	r3, r3, r1
+ 1212 007e 1A60     		str	r2, [r3]	@ float
+ 432:seekfree_assistant/seekfree_assistant.c ****                 seekfree_assistant_parameter_update_flag[receive_packet->channel - 1] = 1;
+ 1213              		.loc 1 432 72
+ 1214 0080 239B     		ldr	r3, [sp, #140]
+ 1215 0082 9B78     		ldrb	r3, [r3, #2]	@ zero_extendqisi2
+ 1216              		.loc 1 432 82
+ 1217 0084 013B     		subs	r3, r3, #1
+ 1218              		.loc 1 432 87
+ 1219 0086 0E4A     		ldr	r2, .L72+12
+ 1220 0088 0121     		movs	r1, #1
+ 1221 008a D154     		strb	r1, [r2, r3]
+ 1222 008c 01E0     		b	.L69
+ 1223              	.L70:
+ 433:seekfree_assistant/seekfree_assistant.c ****             }
+ 434:seekfree_assistant/seekfree_assistant.c ****             else
+ 435:seekfree_assistant/seekfree_assistant.c ****             {
+ 436:seekfree_assistant/seekfree_assistant.c ****                 read_length = 1;
+ 1224              		.loc 1 436 29
+ 1225 008e 0123     		movs	r3, #1
+ 1226 0090 2193     		str	r3, [sp, #132]
+ 1227              	.L69:
+ 437:seekfree_assistant/seekfree_assistant.c ****             }
+ 438:seekfree_assistant/seekfree_assistant.c ****         }
+ 439:seekfree_assistant/seekfree_assistant.c **** 
+ 440:seekfree_assistant/seekfree_assistant.c ****         // 丢弃无需使用的数据
+ 441:seekfree_assistant/seekfree_assistant.c ****         fifo_read_buffer(&seekfree_assistant_fifo, (uint8 *)temp_buffer, &read_length, FIFO_READ_AN
+ 1228              		.loc 1 441 9
+ 1229 0092 21AA     		add	r2, sp, #132
+ 1230 0094 01A9     		add	r1, sp, #4
+ 1231 0096 0023     		movs	r3, #0
+ 1232 0098 0748     		ldr	r0, .L72+4
+ 1233 009a FFF7FEFF 		bl	fifo_read_buffer
+ 1234              	.L67:
+ 412:seekfree_assistant/seekfree_assistant.c ****     {
+ 1235              		.loc 1 412 58
+ 1236 009e 0648     		ldr	r0, .L72+4
+ 1237 00a0 FFF7FEFF 		bl	fifo_used
+ 1238 00a4 0346     		mov	r3, r0
+ 412:seekfree_assistant/seekfree_assistant.c ****     {
+ 1239              		.loc 1 412 10
+ 1240 00a6 072B     		cmp	r3, #7
+ 1241 00a8 BED8     		bhi	.L71
+ 442:seekfree_assistant/seekfree_assistant.c ****     }
+ 443:seekfree_assistant/seekfree_assistant.c **** }
+ 1242              		.loc 1 443 1
+ 1243 00aa 00BF     		nop
+ 1244 00ac 00BF     		nop
+ 1245 00ae 25B0     		add	sp, sp, #148
+ 1246              		.cfi_def_cfa_offset 4
+ 1247              		@ sp needed
+ 1248 00b0 5DF804FB 		ldr	pc, [sp], #4
+ 1249              	.L73:
+ 1250              		.align	2
+ 1251              	.L72:
+ 1252 00b4 00000000 		.word	seekfree_assistant_receive_callback
+ 1253 00b8 00000000 		.word	seekfree_assistant_fifo
+ 1254 00bc 00000000 		.word	seekfree_assistant_parameter
+ 1255 00c0 00000000 		.word	seekfree_assistant_parameter_update_flag
+ 1256              		.cfi_endproc
+ 1257              	.LFE10:
+ 1259              		.text
+ 1260              	.Letext0:
+ 1261              		.file 2 "driver_code/zf_common_typedef.h"
+ 1262              		.file 3 "seekfree_assistant/seekfree_assistant.h"
+ 1263              		.file 4 "seekfree_assistant/zf_common_fifo.h"
+DEFINED SYMBOLS
+                            *ABS*:00000000 seekfree_assistant.c
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:19     .bss.seekfree_assistant_buffer:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:22     .bss.seekfree_assistant_buffer:00000000 seekfree_assistant_buffer
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:25     .data.seekfree_assistant_fifo:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:28     .data.seekfree_assistant_fifo:00000000 seekfree_assistant_fifo
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:38     .bss.seekfree_assistant_camera_data:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:41     .bss.seekfree_assistant_camera_data:00000000 seekfree_assistant_camera_data
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:44     .bss.seekfree_assistant_camera_dot_data:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:47     .bss.seekfree_assistant_camera_dot_data:00000000 seekfree_assistant_camera_dot_data
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:50     .bss.seekfree_assistant_camera_buffer:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:53     .bss.seekfree_assistant_camera_buffer:00000000 seekfree_assistant_camera_buffer
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:60     .data.seekfree_assistant_transfer_callback:00000000 seekfree_assistant_transfer_callback
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:57     .data.seekfree_assistant_transfer_callback:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:67     .data.seekfree_assistant_receive_callback:00000000 seekfree_assistant_receive_callback
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:64     .data.seekfree_assistant_receive_callback:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:74     .bss.seekfree_assistant_oscilloscope_data:00000000 seekfree_assistant_oscilloscope_data
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:71     .bss.seekfree_assistant_oscilloscope_data:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:81     .bss.seekfree_assistant_parameter:00000000 seekfree_assistant_parameter
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:78     .bss.seekfree_assistant_parameter:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:88     .bss.seekfree_assistant_parameter_update_flag:00000000 seekfree_assistant_parameter_update_flag
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:85     .bss.seekfree_assistant_parameter_update_flag:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:91     .text.seekfree_assistant_sum:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:97     .text.seekfree_assistant_sum:00000000 seekfree_assistant_sum
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:145    .text.seekfree_assistant_camera_data_send:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:152    .text.seekfree_assistant_camera_data_send:00000000 seekfree_assistant_camera_data_send
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:297    .text.seekfree_assistant_camera_data_send:000000dc $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:303    .text.seekfree_assistant_camera_dot_send:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:310    .text.seekfree_assistant_camera_dot_send:00000000 seekfree_assistant_camera_dot_send
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:426    .text.seekfree_assistant_camera_dot_send:000000b0 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:432    .text.seekfree_assistant_oscilloscope_send:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:439    .text.seekfree_assistant_oscilloscope_send:00000000 seekfree_assistant_oscilloscope_send
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:516    .text.seekfree_assistant_oscilloscope_send:00000078 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:521    .text.seekfree_assistant_camera_information_config:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:528    .text.seekfree_assistant_camera_information_config:00000000 seekfree_assistant_camera_information_config
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:583    .text.seekfree_assistant_camera_information_config:00000050 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:589    .text.seekfree_assistant_camera_boundary_config:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:596    .text.seekfree_assistant_camera_boundary_config:00000000 seekfree_assistant_camera_boundary_config
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:669    .text.seekfree_assistant_camera_boundary_config:0000007c $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:673    .text.seekfree_assistant_camera_boundary_config:0000008c $t
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:1010   .text.seekfree_assistant_camera_boundary_config:000002e8 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:1014   .text.seekfree_assistant_camera_boundary_config:000002f0 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:1045   .text.seekfree_assistant_camera_boundary_config:0000031c $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:1050   .text.seekfree_assistant_camera_send:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:1057   .text.seekfree_assistant_camera_send:00000000 seekfree_assistant_camera_send
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:1108   .text.seekfree_assistant_camera_send:00000040 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:1114   .text.seekfree_assistant_data_analysis:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:1121   .text.seekfree_assistant_data_analysis:00000000 seekfree_assistant_data_analysis
+C:\Users\Lenovo\AppData\Local\Temp\ccotp5nh.s:1252   .text.seekfree_assistant_data_analysis:000000b4 $d
+                           .group:00000000 wm4.0.109dd51b3adcb2440ee3b859b449e337
+                           .group:00000000 wm4._newlib_version.h.4.bfdf54b0af045d4a71376ae00f63a22c
+                           .group:00000000 wm4.newlib.h.18.1c9fedb6b3cd797cff253cc0fd593ef2
+                           .group:00000000 wm4.ieeefp.h.77.2bc94c1d1ed8b02df437510a04ac1e45
+                           .group:00000000 wm4.features.h.22.026edb2397769f4ae13f35900dbdb560
+                           .group:00000000 wm4.config.h.224.c701144a7b0518c6ee9b9b5465b79f81
+                           .group:00000000 wm4._ansi.h.31.de524f58584151836e90d8620a16f8e8
+                           .group:00000000 wm4.stdio.h.31.7c0e28c411445f3f9c5b11accf882760
+                           .group:00000000 wm4._default_types.h.6.959254cf5f09734ea7516c89e8bb21bd
+                           .group:00000000 wm4.stddef.h.181.c3f52a3b0f4c288bddb5dda1562858e2
+                           .group:00000000 wm4.cdefs.h.49.a54b2d5c07711bc7320a3fea9f12cb56
+                           .group:00000000 wm4.stddef.h.39.c161261b198ee3a963897077fd6fa59f
+                           .group:00000000 wm4.stdarg.h.34.3a23a216c0c293b3d2ea2e89281481e6
+                           .group:00000000 wm4._types.h.20.dd0d04dca3800a0d2a6129b87f3adbb2
+                           .group:00000000 wm4.stddef.h.155.3588ebfdd1e8c7ede80509bb9c3b8009
+                           .group:00000000 wm4._types.h.127.34941de1b2539d59d5cac00e0dd27a45
+                           .group:00000000 wm4.reent.h.17.e292bf8b0bec6c96e131a54347145a30
+                           .group:00000000 wm4.lock.h.2.1461d1fff82dffe8bfddc23307f6484f
+                           .group:00000000 wm4.reent.h.77.dcd6129ff07fe81bd5636db29abe53b2
+                           .group:00000000 wm4.types.h.40.8b6acba56cefbb11746718204edc8f5e
+                           .group:00000000 wm4._stdint.h.10.c24fa3af3bc1706662bb5593a907e841
+                           .group:00000000 wm4._endian.h.31.65a10590763c3dde1ac4a7f66d7d4891
+                           .group:00000000 wm4.endian.h.9.49f3a4695c1b61e8a0808de3c4a106cb
+                           .group:00000000 wm4._timeval.h.32.bec3221fa7a9bb0bdde696c9c57e47d2
+                           .group:00000000 wm4.timespec.h.41.d855182eb0e690443ab8651bcedca6e1
+                           .group:00000000 wm4.select.h.19.40cd3f2bfc456b193b790c2754690ebf
+                           .group:00000000 wm4.types.h.51.5571ec98f267d17d3c670b7a3ba33afa
+                           .group:00000000 wm4.sched.h.22.c60982713a5c428609783c78f9c78d95
+                           .group:00000000 wm4._pthreadtypes.h.36.fcee9961c35163dde6267ef772ad1972
+                           .group:00000000 wm4.stdio.h.2.4aa87247282eca6c8f36f9de33d8df1a
+                           .group:00000000 wm4.stdio.h.81.932d0c162786b883f622b8d05c120c78
+                           .group:00000000 wm4._intsup.h.10.48bafbb683905c4daa4565a85aeeb264
+                           .group:00000000 wm4.stdint.h.23.d53047a68f4a85177f80b422d52785ed
+                           .group:00000000 wm4.stdbool.h.29.07dce69c3b78884144b7f7bd19483461
+                           .group:00000000 wm4.stdarg.h.31.3fa7b8f6daaa31edd1696c08c77f2a73
+                           .group:00000000 wm4.string.h.8.c4b8571ce60dff2817f43fec8b86aecd
+                           .group:00000000 wm4.stddef.h.155.ba788add86a0e365f264484f110c3c29
+                           .group:00000000 wm4.stdlib.h.13.4ed386f5c1a80d71e72172885d946ef2
+                           .group:00000000 wm4.alloca.h.8.dfc0c703c47ec3e69746825b17d9e66d
+                           .group:00000000 wm4.stdlib.h.56.f4862cfbf4363a1db01842d5bdf72c18
+                           .group:00000000 wm4.zf_common_typedef.h.45.7254c893f33afa29cd832ffeae061099
+                           .group:00000000 wm4.seekfree_assistant.h.43.d010b237c287198fee162e35eb617bdf
+
+UNDEFINED SYMBOLS
+seekfree_assistant_transfer
+seekfree_assistant_receive
+fifo_write_buffer
+fifo_read_buffer
+fifo_used

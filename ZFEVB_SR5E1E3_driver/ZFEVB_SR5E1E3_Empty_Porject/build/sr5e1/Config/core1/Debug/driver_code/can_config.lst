@@ -1,0 +1,544 @@
+   1              		.cpu cortex-m7
+   2              		.arch armv7e-m
+   3              		.fpu fpv5-d16
+   4              		.eabi_attribute 28, 1
+   5              		.eabi_attribute 20, 1
+   6              		.eabi_attribute 21, 1
+   7              		.eabi_attribute 23, 3
+   8              		.eabi_attribute 24, 1
+   9              		.eabi_attribute 25, 1
+  10              		.eabi_attribute 26, 1
+  11              		.eabi_attribute 30, 6
+  12              		.eabi_attribute 34, 1
+  13              		.eabi_attribute 18, 4
+  14              		.file	"can_config.c"
+  15              		.text
+  16              	.Ltext0:
+  17              		.cfi_sections	.debug_frame
+  18              		.global	can_rx_flag
+  19              		.section	.bss.can_rx_flag,"aw",%nobits
+  22              	can_rx_flag:
+  23 0000 00       		.space	1
+  24              		.global	can_remote_id
+  25              		.section	.bss.can_remote_id,"aw",%nobits
+  26              		.align	1
+  29              	can_remote_id:
+  30 0000 0000     		.space	2
+  31              		.global	can_receive_buffer
+  32              		.section	.bss.can_receive_buffer,"aw",%nobits
+  33              		.align	2
+  36              	can_receive_buffer:
+  37 0000 00000000 		.space	8
+  37      00000000 
+  38              		.section	.text.can_receive_cb,"ax",%progbits
+  39              		.align	1
+  40              		.p2align 4,,15
+  41              		.syntax unified
+  42              		.thumb
+  43              		.thumb_func
+  45              	can_receive_cb:
+  46              	.LFB154:
+  47              		.file 1 "driver_code/can_config.c"
+   1:driver_code/can_config.c **** /*
+   2:driver_code/can_config.c ****  * can_config.c
+   3:driver_code/can_config.c ****  *
+   4:driver_code/can_config.c ****  *  Created on: 2024年2月27日
+   5:driver_code/can_config.c ****  *      Author: SEEKFREE_Teternal
+   6:driver_code/can_config.c ****  */
+   7:driver_code/can_config.c **** 
+   8:driver_code/can_config.c **** #include <string.h>
+   9:driver_code/can_config.c **** #include "can_config.h"
+  10:driver_code/can_config.c **** 
+  11:driver_code/can_config.c **** bool        can_rx_flag = 0;
+  12:driver_code/can_config.c **** uint16_t    can_remote_id = 0;
+  13:driver_code/can_config.c **** uint8_t     can_receive_buffer[8];
+  14:driver_code/can_config.c **** 
+  15:driver_code/can_config.c **** //-------------------------------------------------------------------------------------------------
+  16:driver_code/can_config.c **** // 函数简介     CAN 接收中断回调
+  17:driver_code/can_config.c **** // 参数说明     *cdp            CAN 实例
+  18:driver_code/can_config.c **** // 参数说明     frame           CAN 帧 实例
+  19:driver_code/can_config.c **** // 参数说明     event           触发事件
+  20:driver_code/can_config.c **** // 返回参数     void            无返回值
+  21:driver_code/can_config.c **** // 使用示例     
+  22:driver_code/can_config.c **** // 备注信息     内部调用
+  23:driver_code/can_config.c **** //-------------------------------------------------------------------------------------------------
+  24:driver_code/can_config.c **** static void can_receive_cb (can_driver_t *cdp, can_frame_t frame, can_evt_t event)
+  25:driver_code/can_config.c **** {
+  48              		.loc 1 25 1
+  49              		.cfi_startproc
+  50              		@ args = 84, pretend = 8, frame = 8
+  51              		@ frame_needed = 0, uses_anonymous_args = 0
+  52              		@ link register save eliminated.
+  53 0000 82B0     		sub	sp, sp, #8
+  54              		.cfi_def_cfa_offset 8
+  55 0002 82B0     		sub	sp, sp, #8
+  56              		.cfi_def_cfa_offset 16
+  57 0004 0190     		str	r0, [sp, #4]
+  58 0006 02A9     		add	r1, sp, #8
+  59 0008 81E80C00 		stm	r1, {r2, r3}
+  26:driver_code/can_config.c ****     (void)cdp;
+  27:driver_code/can_config.c ****     (void)frame;
+  28:driver_code/can_config.c ****     (void)event;
+  29:driver_code/can_config.c **** 
+  30:driver_code/can_config.c **** //    if ((CAN_CB_RX == event) &&
+  31:driver_code/can_config.c **** //        (CAN_ID_STD == frame.TYPE) &&
+  32:driver_code/can_config.c **** //        (CAN_DEFAULT_FILTER_ID == frame.ID))
+  33:driver_code/can_config.c ****     if ((CAN_CB_RX == event) &&
+  60              		.loc 1 33 8
+  61 000c 9DF85830 		ldrb	r3, [sp, #88]	@ zero_extendqisi2
+  62 0010 002B     		cmp	r3, #0
+  63 0012 11D1     		bne	.L3
+  34:driver_code/can_config.c ****         (CAN_ID_STD == frame.TYPE))
+  64              		.loc 1 34 29 discriminator 1
+  65 0014 9DF80C30 		ldrb	r3, [sp, #12]	@ zero_extendqisi2
+  33:driver_code/can_config.c ****         (CAN_ID_STD == frame.TYPE))
+  66              		.loc 1 33 30 discriminator 1
+  67 0018 002B     		cmp	r3, #0
+  68 001a 0DD1     		bne	.L3
+  35:driver_code/can_config.c ****     {
+  36:driver_code/can_config.c ****         can_remote_id = frame.ID;
+  69              		.loc 1 36 30
+  70 001c 049B     		ldr	r3, [sp, #16]
+  71              		.loc 1 36 23
+  72 001e 9AB2     		uxth	r2, r3
+  73 0020 074B     		ldr	r3, .L4
+  74 0022 1A80     		strh	r2, [r3]	@ movhi
+  37:driver_code/can_config.c ****         memcpy(can_receive_buffer, frame.data8, 8);
+  75              		.loc 1 37 9
+  76 0024 074B     		ldr	r3, .L4+4
+  77 0026 1A46     		mov	r2, r3
+  78 0028 06AB     		add	r3, sp, #24
+  79 002a 93E80300 		ldm	r3, {r0, r1}
+  80 002e 82E80300 		stm	r2, {r0, r1}
+  38:driver_code/can_config.c ****         can_rx_flag = 1;
+  81              		.loc 1 38 21
+  82 0032 054B     		ldr	r3, .L4+8
+  83 0034 0122     		movs	r2, #1
+  84 0036 1A70     		strb	r2, [r3]
+  85              	.L3:
+  39:driver_code/can_config.c ****     }
+  40:driver_code/can_config.c **** }
+  86              		.loc 1 40 1
+  87 0038 00BF     		nop
+  88 003a 02B0     		add	sp, sp, #8
+  89              		.cfi_def_cfa_offset 8
+  90              		@ sp needed
+  91 003c 02B0     		add	sp, sp, #8
+  92              		.cfi_def_cfa_offset 0
+  93 003e 7047     		bx	lr
+  94              	.L5:
+  95              		.align	2
+  96              	.L4:
+  97 0040 00000000 		.word	can_remote_id
+  98 0044 00000000 		.word	can_receive_buffer
+  99 0048 00000000 		.word	can_rx_flag
+ 100              		.cfi_endproc
+ 101              	.LFE154:
+ 103              		.section	.text.can_send_frame,"ax",%progbits
+ 104              		.align	1
+ 105              		.p2align 4,,15
+ 106              		.global	can_send_frame
+ 107              		.syntax unified
+ 108              		.thumb
+ 109              		.thumb_func
+ 111              	can_send_frame:
+ 112              	.LFB155:
+  41:driver_code/can_config.c **** 
+  42:driver_code/can_config.c **** //-------------------------------------------------------------------------------------------------
+  43:driver_code/can_config.c **** // 函数简介     CAN 错误中断回调
+  44:driver_code/can_config.c **** // 参数说明     *cdp            CAN 实例
+  45:driver_code/can_config.c **** // 参数说明     psr             参数
+  46:driver_code/can_config.c **** // 返回参数     void            无返回值
+  47:driver_code/can_config.c **** // 使用示例     
+  48:driver_code/can_config.c **** // 备注信息     内部调用
+  49:driver_code/can_config.c **** //-------------------------------------------------------------------------------------------------
+  50:driver_code/can_config.c **** //static void can_error_cb(can_driver_t *cdp, uint32_t psr) {
+  51:driver_code/can_config.c **** //
+  52:driver_code/can_config.c **** //    (void)cdp;
+  53:driver_code/can_config.c **** //    (void)psr;
+  54:driver_code/can_config.c **** //    while(1);
+  55:driver_code/can_config.c **** //}
+  56:driver_code/can_config.c **** 
+  57:driver_code/can_config.c **** //-------------------------------------------------------------------------------------------------
+  58:driver_code/can_config.c **** // 函数简介     CAN 发送标准帧
+  59:driver_code/can_config.c **** // 参数说明     id              目标 ID
+  60:driver_code/can_config.c **** // 参数说明     data[8]         数据
+  61:driver_code/can_config.c **** // 返回参数     void            无返回值
+  62:driver_code/can_config.c **** // 使用示例     
+  63:driver_code/can_config.c **** // 备注信息     
+  64:driver_code/can_config.c **** //-------------------------------------------------------------------------------------------------
+  65:driver_code/can_config.c **** void can_send_frame (uint16_t id, uint8_t data[8])
+  66:driver_code/can_config.c **** {
+ 113              		.loc 1 66 1
+ 114              		.cfi_startproc
+ 115              		@ args = 0, pretend = 0, frame = 88
+ 116              		@ frame_needed = 0, uses_anonymous_args = 0
+ 117 0000 00B5     		push	{lr}
+ 118              		.cfi_def_cfa_offset 4
+ 119              		.cfi_offset 14, -4
+ 120 0002 97B0     		sub	sp, sp, #92
+ 121              		.cfi_def_cfa_offset 96
+ 122 0004 0346     		mov	r3, r0
+ 123 0006 0091     		str	r1, [sp]
+ 124 0008 ADF80630 		strh	r3, [sp, #6]	@ movhi
+  67:driver_code/can_config.c ****     can_frame_t frame;
+  68:driver_code/can_config.c ****     frame.TYPE = CAN_ID_STD;                                                    // 标准 ID
+ 125              		.loc 1 68 16
+ 126 000c 0023     		movs	r3, #0
+ 127 000e 8DF80C30 		strb	r3, [sp, #12]
+  69:driver_code/can_config.c ****     frame.DLC = CAN_MESSAGE_SIZE;                                               // 默认数据长
+ 128              		.loc 1 69 15
+ 129 0012 0823     		movs	r3, #8
+ 130 0014 8DF81430 		strb	r3, [sp, #20]
+  70:driver_code/can_config.c ****     frame.OPERATION = CAN_OPERATION_NORMAL;                                     // 正常模式
+ 131              		.loc 1 70 21
+ 132 0018 0023     		movs	r3, #0
+ 133 001a 8DF80A30 		strb	r3, [sp, #10]
+  71:driver_code/can_config.c ****     frame.ID = id;
+ 134              		.loc 1 71 14
+ 135 001e BDF80630 		ldrh	r3, [sp, #6]
+ 136 0022 0493     		str	r3, [sp, #16]
+  72:driver_code/can_config.c ****     frame.data8[0] = data[0];
+ 137              		.loc 1 72 26
+ 138 0024 009B     		ldr	r3, [sp]
+ 139 0026 1B78     		ldrb	r3, [r3]	@ zero_extendqisi2
+ 140              		.loc 1 72 20
+ 141 0028 8DF81830 		strb	r3, [sp, #24]
+  73:driver_code/can_config.c ****     frame.data8[1] = data[1];
+ 142              		.loc 1 73 20
+ 143 002c 009B     		ldr	r3, [sp]
+ 144 002e 5B78     		ldrb	r3, [r3, #1]	@ zero_extendqisi2
+ 145 0030 8DF81930 		strb	r3, [sp, #25]
+  74:driver_code/can_config.c ****     frame.data8[2] = data[2];
+ 146              		.loc 1 74 20
+ 147 0034 009B     		ldr	r3, [sp]
+ 148 0036 9B78     		ldrb	r3, [r3, #2]	@ zero_extendqisi2
+ 149 0038 8DF81A30 		strb	r3, [sp, #26]
+  75:driver_code/can_config.c ****     frame.data8[3] = data[3];
+ 150              		.loc 1 75 20
+ 151 003c 009B     		ldr	r3, [sp]
+ 152 003e DB78     		ldrb	r3, [r3, #3]	@ zero_extendqisi2
+ 153 0040 8DF81B30 		strb	r3, [sp, #27]
+  76:driver_code/can_config.c ****     frame.data8[4] = data[4];
+ 154              		.loc 1 76 20
+ 155 0044 009B     		ldr	r3, [sp]
+ 156 0046 1B79     		ldrb	r3, [r3, #4]	@ zero_extendqisi2
+ 157 0048 8DF81C30 		strb	r3, [sp, #28]
+  77:driver_code/can_config.c ****     frame.data8[5] = data[5];
+ 158              		.loc 1 77 20
+ 159 004c 009B     		ldr	r3, [sp]
+ 160 004e 5B79     		ldrb	r3, [r3, #5]	@ zero_extendqisi2
+ 161 0050 8DF81D30 		strb	r3, [sp, #29]
+  78:driver_code/can_config.c ****     frame.data8[6] = data[6];
+ 162              		.loc 1 78 20
+ 163 0054 009B     		ldr	r3, [sp]
+ 164 0056 9B79     		ldrb	r3, [r3, #6]	@ zero_extendqisi2
+ 165 0058 8DF81E30 		strb	r3, [sp, #30]
+  79:driver_code/can_config.c ****     frame.data8[7] = data[7];
+ 166              		.loc 1 79 20
+ 167 005c 009B     		ldr	r3, [sp]
+ 168 005e DB79     		ldrb	r3, [r3, #7]	@ zero_extendqisi2
+ 169 0060 8DF81F30 		strb	r3, [sp, #31]
+  80:driver_code/can_config.c ****     can_transmit(&DRV_CAN1, CAN_TX_ANY_BUFFER, &frame);
+ 170              		.loc 1 80 5
+ 171 0064 02AB     		add	r3, sp, #8
+ 172 0066 1A46     		mov	r2, r3
+ 173 0068 FF21     		movs	r1, #255
+ 174 006a 0348     		ldr	r0, .L7
+ 175 006c FFF7FEFF 		bl	can_transmit
+  81:driver_code/can_config.c **** }
+ 176              		.loc 1 81 1
+ 177 0070 00BF     		nop
+ 178 0072 17B0     		add	sp, sp, #92
+ 179              		.cfi_def_cfa_offset 4
+ 180              		@ sp needed
+ 181 0074 5DF804FB 		ldr	pc, [sp], #4
+ 182              	.L8:
+ 183              		.align	2
+ 184              	.L7:
+ 185 0078 00000000 		.word	DRV_CAN1
+ 186              		.cfi_endproc
+ 187              	.LFE155:
+ 189              		.section	.text.can_module_init,"ax",%progbits
+ 190              		.align	1
+ 191              		.p2align 4,,15
+ 192              		.global	can_module_init
+ 193              		.syntax unified
+ 194              		.thumb
+ 195              		.thumb_func
+ 197              	can_module_init:
+ 198              	.LFB156:
+  82:driver_code/can_config.c **** 
+  83:driver_code/can_config.c **** //-------------------------------------------------------------------------------------------------
+  84:driver_code/can_config.c **** // 函数简介     CAN 发送标准帧
+  85:driver_code/can_config.c **** // 参数说明     void            无参数
+  86:driver_code/can_config.c **** // 返回参数     void            无返回值
+  87:driver_code/can_config.c **** // 使用示例     
+  88:driver_code/can_config.c **** // 备注信息     
+  89:driver_code/can_config.c **** //-------------------------------------------------------------------------------------------------
+  90:driver_code/can_config.c **** void can_module_init (void)
+  91:driver_code/can_config.c **** {
+ 199              		.loc 1 91 1
+ 200              		.cfi_startproc
+ 201              		@ args = 0, pretend = 0, frame = 8
+ 202              		@ frame_needed = 0, uses_anonymous_args = 0
+ 203 0000 00B5     		push	{lr}
+ 204              		.cfi_def_cfa_offset 4
+ 205              		.cfi_offset 14, -4
+ 206 0002 85B0     		sub	sp, sp, #20
+ 207              		.cfi_def_cfa_offset 24
+  92:driver_code/can_config.c ****     can_init(&DRV_CAN1);                                                        // 初始化实例�
+ 208              		.loc 1 92 5
+ 209 0004 2C48     		ldr	r0, .L13
+ 210 0006 FFF7FEFF 		bl	can_init
+  93:driver_code/can_config.c **** 
+  94:driver_code/can_config.c ****     can_set_irq_line    (&DRV_CAN1, CAN_IRQ_LINE0);                             // 设置中断线
+ 211              		.loc 1 94 5
+ 212 000a 0021     		movs	r1, #0
+ 213 000c 2A48     		ldr	r0, .L13
+ 214 000e FFF7FEFF 		bl	can_set_irq_line
+  95:driver_code/can_config.c ****     can_set_irq_mask    (&DRV_CAN1, CAN_IRQ_ALL_ENABLED);                       // 启用所有中�
+ 215              		.loc 1 95 5
+ 216 0012 40F6EE21 		movw	r1, #2798
+ 217 0016 2848     		ldr	r0, .L13
+ 218 0018 FFF7FEFF 		bl	can_set_irq_mask
+  96:driver_code/can_config.c ****     can_set_loopback    (&DRV_CAN1, CAN_NO_LOOPBACK);                           // 禁止回环
+ 219              		.loc 1 96 5
+ 220 001c 0021     		movs	r1, #0
+ 221 001e 2648     		ldr	r0, .L13
+ 222 0020 FFF7FEFF 		bl	can_set_loopback
+  97:driver_code/can_config.c **** 
+  98:driver_code/can_config.c ****     // can_set_fd_mode     (&DRV_CAN1, true);                                      // FD 模式
+  99:driver_code/can_config.c ****     // can_set_fd_brs_mode (&DRV_CAN1, true);                                      // FD 灵活波�
+ 100:driver_code/can_config.c ****     can_set_fd_mode     (&DRV_CAN1, false);                                     // FD 模式
+ 223              		.loc 1 100 5
+ 224 0024 0021     		movs	r1, #0
+ 225 0026 2448     		ldr	r0, .L13
+ 226 0028 FFF7FEFF 		bl	can_set_fd_mode
+ 101:driver_code/can_config.c ****     can_set_datasize    (&DRV_CAN1, CAN_DATASIZE_8BYTE);                        // 数据包长
+ 227              		.loc 1 101 5
+ 228 002c 0821     		movs	r1, #8
+ 229 002e 2248     		ldr	r0, .L13
+ 230 0030 FFF7FEFF 		bl	can_set_datasize
+ 102:driver_code/can_config.c ****     can_set_baudrate    (&DRV_CAN1, CAN_BAUDRATE_1MBIT);                        // 波特率设置
+ 231              		.loc 1 102 5
+ 232 0034 2149     		ldr	r1, .L13+4
+ 233 0036 2048     		ldr	r0, .L13
+ 234 0038 FFF7FEFF 		bl	can_set_baudrate
+ 103:driver_code/can_config.c ****     can_set_dmu_mode    (&DRV_CAN1, false);                                     // DMU 模式
+ 235              		.loc 1 103 5
+ 236 003c 0021     		movs	r1, #0
+ 237 003e 1E48     		ldr	r0, .L13
+ 238 0040 FFF7FEFF 		bl	can_set_dmu_mode
+ 239              	.LBB2:
+ 104:driver_code/can_config.c **** 
+ 105:driver_code/can_config.c ****     for( uint32_t id = 0; id <  CAN_DEFAULT_FILTER_ID_RANGE && id < 128; id ++)
+ 240              		.loc 1 105 19
+ 241 0044 0023     		movs	r3, #0
+ 242 0046 0393     		str	r3, [sp, #12]
+ 243              		.loc 1 105 5
+ 244 0048 0EE0     		b	.L10
+ 245              	.L12:
+ 106:driver_code/can_config.c ****     {
+ 107:driver_code/can_config.c ****         can_set_filter  (&DRV_CAN1, id + CAN_DEFAULT_FILTER_ID, 0,              // 设置过滤
+ 246              		.loc 1 107 9 discriminator 4
+ 247 004a 039B     		ldr	r3, [sp, #12]
+ 248 004c 03F5FE61 		add	r1, r3, #2032
+ 249 0050 0723     		movs	r3, #7
+ 250 0052 0193     		str	r3, [sp, #4]
+ 251 0054 0223     		movs	r3, #2
+ 252 0056 0093     		str	r3, [sp]
+ 253 0058 0023     		movs	r3, #0
+ 254 005a 0022     		movs	r2, #0
+ 255 005c 1648     		ldr	r0, .L13
+ 256 005e FFF7FEFF 		bl	can_set_filter
+ 105:driver_code/can_config.c ****     {
+ 257              		.loc 1 105 77 discriminator 4
+ 258 0062 039B     		ldr	r3, [sp, #12]
+ 259 0064 0133     		adds	r3, r3, #1
+ 260 0066 0393     		str	r3, [sp, #12]
+ 261              	.L10:
+ 105:driver_code/can_config.c ****     {
+ 262              		.loc 1 105 5 discriminator 1
+ 263 0068 039B     		ldr	r3, [sp, #12]
+ 264 006a 0E2B     		cmp	r3, #14
+ 265 006c 02D8     		bhi	.L11
+ 105:driver_code/can_config.c ****     {
+ 266              		.loc 1 105 61 discriminator 3
+ 267 006e 039B     		ldr	r3, [sp, #12]
+ 268 0070 7F2B     		cmp	r3, #127
+ 269 0072 EAD9     		bls	.L12
+ 270              	.L11:
+ 271              	.LBE2:
+ 108:driver_code/can_config.c ****                              CAN_STD_FILTER_TYPE,
+ 109:driver_code/can_config.c ****                              CAN_FILTER_CLASSIC,
+ 110:driver_code/can_config.c ****                              CAN_FEC_RX_BUF);
+ 111:driver_code/can_config.c ****     }
+ 112:driver_code/can_config.c **** 
+ 113:driver_code/can_config.c ****     can_set_buffers     (&DRV_CAN1, 8, 8, 1, 1, 1);                             // BUFF 参数设�
+ 272              		.loc 1 113 5
+ 273 0074 0123     		movs	r3, #1
+ 274 0076 0193     		str	r3, [sp, #4]
+ 275 0078 0123     		movs	r3, #1
+ 276 007a 0093     		str	r3, [sp]
+ 277 007c 0123     		movs	r3, #1
+ 278 007e 0822     		movs	r2, #8
+ 279 0080 0821     		movs	r1, #8
+ 280 0082 0D48     		ldr	r0, .L13
+ 281 0084 FFF7FEFF 		bl	can_set_buffers
+ 114:driver_code/can_config.c **** 
+ 115:driver_code/can_config.c ****     can_set_rx_polling_mode (&DRV_CAN1, false);                                 // 接收轮询模�
+ 282              		.loc 1 115 5
+ 283 0088 0021     		movs	r1, #0
+ 284 008a 0B48     		ldr	r0, .L13
+ 285 008c FFF7FEFF 		bl	can_set_rx_polling_mode
+ 116:driver_code/can_config.c ****     can_set_tx_mode         (&DRV_CAN1, CAN_TX_MODE_DEDICATED_BUFF);            // 发送模式
+ 286              		.loc 1 116 5
+ 287 0090 0021     		movs	r1, #0
+ 288 0092 0948     		ldr	r0, .L13
+ 289 0094 FFF7FEFF 		bl	can_set_tx_mode
+ 117:driver_code/can_config.c **** 
+ 118:driver_code/can_config.c ****     can_set_prio(&DRV_CAN1, IRQ_PRIORITY_4);
+ 290              		.loc 1 118 5
+ 291 0098 0421     		movs	r1, #4
+ 292 009a 0748     		ldr	r0, .L13
+ 293 009c FFF7FEFF 		bl	can_set_prio
+ 119:driver_code/can_config.c ****     can_set_cb              (&DRV_CAN1, can_receive_cb);                        // 设置中断回�
+ 294              		.loc 1 119 5
+ 295 00a0 0749     		ldr	r1, .L13+8
+ 296 00a2 0548     		ldr	r0, .L13
+ 297 00a4 FFF7FEFF 		bl	can_set_cb
+ 120:driver_code/can_config.c ****     // can_set_err_cb          (&DRV_CAN1, can_error_cb);                          // 设置错误�
+ 121:driver_code/can_config.c **** 
+ 122:driver_code/can_config.c ****     can_start(&DRV_CAN1);                                                       // 启用参数配�
+ 298              		.loc 1 122 5
+ 299 00a8 0348     		ldr	r0, .L13
+ 300 00aa FFF7FEFF 		bl	can_start
+ 123:driver_code/can_config.c **** 
+ 124:driver_code/can_config.c **** }
+ 301              		.loc 1 124 1
+ 302 00ae 00BF     		nop
+ 303 00b0 05B0     		add	sp, sp, #20
+ 304              		.cfi_def_cfa_offset 4
+ 305              		@ sp needed
+ 306 00b2 5DF804FB 		ldr	pc, [sp], #4
+ 307              	.L14:
+ 308 00b6 00BF     		.align	2
+ 309              	.L13:
+ 310 00b8 00000000 		.word	DRV_CAN1
+ 311 00bc 40420F00 		.word	1000000
+ 312 00c0 00000000 		.word	can_receive_cb
+ 313              		.cfi_endproc
+ 314              	.LFE156:
+ 316              		.text
+ 317              	.Letext0:
+ 318              		.file 2 "c:\\stellarstudio-7.0\\sdks\\tools-1.4.0\\toolchain\\arm\\mingw64_nt\\10.3-2021.10\\arm-n
+ 319              		.file 3 "c:\\stellarstudio-7.0\\sdks\\tools-1.4.0\\toolchain\\arm\\mingw64_nt\\10.3-2021.10\\arm-n
+ 320              		.file 4 "C:/StellarStudio-7.0/SDKS/StellarESDK-1.5.0/Modules/Drivers/Comms/CAN/include/can.h"
+ 321              		.file 5 "C:/StellarStudio-7.0/SDKS/StellarESDK-1.5.0/Modules/Drivers/Comms/CAN/include/sr5e1/can_i
+ 322              		.file 6 "driver_code/can_config.h"
+DEFINED SYMBOLS
+                            *ABS*:00000000 can_config.c
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:22     .bss.can_rx_flag:00000000 can_rx_flag
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:23     .bss.can_rx_flag:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:29     .bss.can_remote_id:00000000 can_remote_id
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:26     .bss.can_remote_id:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:36     .bss.can_receive_buffer:00000000 can_receive_buffer
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:33     .bss.can_receive_buffer:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:39     .text.can_receive_cb:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:45     .text.can_receive_cb:00000000 can_receive_cb
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:97     .text.can_receive_cb:00000040 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:104    .text.can_send_frame:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:111    .text.can_send_frame:00000000 can_send_frame
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:185    .text.can_send_frame:00000078 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:190    .text.can_module_init:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:197    .text.can_module_init:00000000 can_module_init
+C:\Users\Lenovo\AppData\Local\Temp\ccwFy3oV.s:310    .text.can_module_init:000000b8 $d
+                           .group:00000000 wm4.0.109dd51b3adcb2440ee3b859b449e337
+                           .group:00000000 wm4._newlib_version.h.4.bfdf54b0af045d4a71376ae00f63a22c
+                           .group:00000000 wm4.newlib.h.18.1c9fedb6b3cd797cff253cc0fd593ef2
+                           .group:00000000 wm4.ieeefp.h.77.2bc94c1d1ed8b02df437510a04ac1e45
+                           .group:00000000 wm4.features.h.22.026edb2397769f4ae13f35900dbdb560
+                           .group:00000000 wm4.config.h.224.c701144a7b0518c6ee9b9b5465b79f81
+                           .group:00000000 wm4._ansi.h.31.de524f58584151836e90d8620a16f8e8
+                           .group:00000000 wm4.stddef.h.39.27677723d43e5b5a7afdf8d798429f1d
+                           .group:00000000 wm4._types.h.20.dd0d04dca3800a0d2a6129b87f3adbb2
+                           .group:00000000 wm4.stddef.h.155.3588ebfdd1e8c7ede80509bb9c3b8009
+                           .group:00000000 wm4._default_types.h.6.959254cf5f09734ea7516c89e8bb21bd
+                           .group:00000000 wm4._types.h.127.34941de1b2539d59d5cac00e0dd27a45
+                           .group:00000000 wm4.reent.h.17.e292bf8b0bec6c96e131a54347145a30
+                           .group:00000000 wm4.lock.h.2.1461d1fff82dffe8bfddc23307f6484f
+                           .group:00000000 wm4.reent.h.77.dcd6129ff07fe81bd5636db29abe53b2
+                           .group:00000000 wm4.cdefs.h.49.a54b2d5c07711bc7320a3fea9f12cb56
+                           .group:00000000 wm4.string.h.15.dab3980bf35408a4c507182805e2de3a
+                           .group:00000000 wm4.stddef.h.155.ba788add86a0e365f264484f110c3c29
+                           .group:00000000 wm4.sr5e1xx.h.22.e5c808533cc52ed19fb0830cd7d98924
+                           .group:00000000 wm4._intsup.h.10.48bafbb683905c4daa4565a85aeeb264
+                           .group:00000000 wm4._stdint.h.10.c24fa3af3bc1706662bb5593a907e841
+                           .group:00000000 wm4.stdint.h.23.d53047a68f4a85177f80b422d52785ed
+                           .group:00000000 wm4.cmsis_version.h.32.0f826810625204eca22a19868bdc7586
+                           .group:00000000 wm4.core_cm7.h.66.8ab2de36917d6fcae18019067fda13e0
+                           .group:00000000 wm4.cmsis_gcc.h.26.498d0ad17a45fc9ef20fdc01caf02259
+                           .group:00000000 wm4.core_cm7.h.174.43edb295ecdaadad738f48ba6011ffad
+                           .group:00000000 wm4.mpu_armv7.h.32.83326921a797fa9d6f70449916b4b839
+                           .group:00000000 wm4.cachel1_armv7.h.32.abd77761a989e008b0c60891114a33c7
+                           .group:00000000 wm4.SR5E1_ADC.h.14.21608e6aff125ba995dd767d6d8dc311
+                           .group:00000000 wm4.SR5E1_CEM.h.14.01fe5742c8f1ae35b1f3af05932f702e
+                           .group:00000000 wm4.SR5E1_CMU.h.14.2617b38b159abe38028862394531e06d
+                           .group:00000000 wm4.SR5E1_COMP.h.14.4b6fdfe4f5f7fd9bedf3a99b98bdf4cd
+                           .group:00000000 wm4.SR5E1_CORDIC.h.14.354fbf7c9eaf6963d38eaa25cf28ffe8
+                           .group:00000000 wm4.SR5E1_CRC.h.14.c64d0f7767671ddb92e9ead0a1162100
+                           .group:00000000 wm4.SR5E1_DAC.h.14.8c26a0ff04b0cfeb55306cc3f22187b8
+                           .group:00000000 wm4.SR5E1_DBGMCU.h.14.427df893d53a8044654f017ba01c25ed
+                           .group:00000000 wm4.SR5E1_DMA.h.14.a7f9a92f844b40a86965798c2e64240b
+                           .group:00000000 wm4.SR5E1_DMAMUX.h.14.471b3b4dfd4d41515f1df49493698866
+                           .group:00000000 wm4.SR5E1_EXTI.h.14.a325ea3fe89cd84894660551c33241ea
+                           .group:00000000 wm4.SR5E1_FCCU.h.14.0ebf0f0f36e079d28613ad2c80e17e23
+                           .group:00000000 wm4.SR5E1_FDCAN.h.14.ac57101fad5dbc798bfb93f34c899de7
+                           .group:00000000 wm4.SR5E1_FLASH_REG_ITF.h.14.d23d1d44923f9b20b8c8fdb51d66aefd
+                           .group:00000000 wm4.SR5E1_GPIO.h.14.1c84071e130d7c64b62470ab0e18a1f1
+                           .group:00000000 wm4.SR5E1_HRTIM.h.24.03932387d2522e6bd5c772a4edaf2f5d
+                           .group:00000000 wm4.SR5E1_HSEM.h.14.cbe70eee519f01b16452c3f8c99d8df1
+                           .group:00000000 wm4.SR5E1_I2C.h.14.350ba3e0f4fd57828457efa80135c36c
+                           .group:00000000 wm4.SR5E1_IWDG.h.14.20b7c5f05cf7ae94464c360d7af3660d
+                           .group:00000000 wm4.SR5E1_MEMU.h.15.51e0bd4a5a7da8efd2d860de95372032
+                           .group:00000000 wm4.SR5E1_NVM_CTRL.h.14.5f442617f0628d4f16258f211c614ef9
+                           .group:00000000 wm4.SR5E1_PLLDIG.h.14.bd87a8e6917eee17dae2f312c8e5fa53
+                           .group:00000000 wm4.SR5E1_PMC_DIG.h.14.6b7406ff48d7bcd1e53033a370604200
+                           .group:00000000 wm4.SR5E1_RCC.h.14.56734803c71534de286e793a53649740
+                           .group:00000000 wm4.SR5E1_RTC.h.14.47037cbc7d8175dbf2be1dc0bb955e3f
+                           .group:00000000 wm4.SR5E1_SD_ADC.h.14.552b97d0b8f3c1fd4df6d8964b2f1a80
+                           .group:00000000 wm4.SR5E1_SMPU.h.14.8ce5bb6d5d7c579cd725f492f46e9085
+                           .group:00000000 wm4.SR5E1_SPI.h.14.42d52112e540f85ade4d9135f8b87d72
+                           .group:00000000 wm4.SR5E1_SSCM.h.14.8e6a2ad0ce5fca422fc3d69939b6125b
+                           .group:00000000 wm4.SR5E1_SYSCFG.h.14.02b969490118ce4069914b5e94f7ca65
+                           .group:00000000 wm4.SR5E1_TDM.h.14.a40ed7928cad243a57fd233fccf01ad2
+                           .group:00000000 wm4.SR5E1_TIM.h.14.05b8efc5395873619642d61a4b0b5a54
+                           .group:00000000 wm4.SR5E1_UART.h.14.eec3ab82b02b3bdb3de500483675b83f
+                           .group:00000000 wm4.SR5E1_WWDG.h.14.59b45efc70e442cc6ef03702aad4ad88
+                           .group:00000000 wm4.stdbool.h.29.07dce69c3b78884144b7f7bd19483461
+                           .group:00000000 wm4.typedefs.h.36.07fe3956b4e751037cfee70edcd0b397
+                           .group:00000000 wm4.irq_numbers.h.38.df804d94366366e07bbf001164f70baa
+                           .group:00000000 wm4.regs.h.23.2ac145b4f57126d16daed5fbd86d99c6
+                           .group:00000000 wm4.irq.h.37.78714f25754c8b09d1428599101f6cc7
+                           .group:00000000 wm4.can.h.25.3cfccb6c630ada4f656cab597e231e58
+                           .group:00000000 wm4.can_config.h.15.d400ecdd6cf0ccdf6322ed0d98720771
+
+UNDEFINED SYMBOLS
+can_transmit
+DRV_CAN1
+can_init
+can_set_irq_line
+can_set_irq_mask
+can_set_loopback
+can_set_fd_mode
+can_set_datasize
+can_set_baudrate
+can_set_dmu_mode
+can_set_filter
+can_set_buffers
+can_set_rx_polling_mode
+can_set_tx_mode
+can_set_prio
+can_set_cb
+can_start

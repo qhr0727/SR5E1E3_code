@@ -1,0 +1,246 @@
+   1              		.cpu cortex-m7
+   2              		.arch armv7e-m
+   3              		.fpu fpv5-d16
+   4              		.eabi_attribute 28, 1
+   5              		.eabi_attribute 20, 1
+   6              		.eabi_attribute 21, 1
+   7              		.eabi_attribute 23, 3
+   8              		.eabi_attribute 24, 1
+   9              		.eabi_attribute 25, 1
+  10              		.eabi_attribute 26, 1
+  11              		.eabi_attribute 30, 6
+  12              		.eabi_attribute 34, 1
+  13              		.eabi_attribute 18, 4
+  14              		.file	"main.c"
+  15              		.text
+  16              	.Ltext0:
+  17              		.cfi_sections	.debug_frame
+  18              		.section	.rodata
+  19              		.align	2
+  20              	.LC0:
+  21 0000 52756E6E 		.ascii	"Running.\015\000"
+  21      696E672E 
+  21      0D00
+  22              		.section	.text.main,"ax",%progbits
+  23              		.align	1
+  24              		.p2align 4,,15
+  25              		.global	main
+  26              		.syntax unified
+  27              		.thumb
+  28              		.thumb_func
+  30              	main:
+  31              	.LFB485:
+  32              		.file 1 "src/main.c"
+   1:src/main.c    **** /****************************************************************************
+   2:src/main.c    **** *
+   3:src/main.c    **** * Copyright (c) 2023 STMicroelectronics - All Rights Reserved
+   4:src/main.c    **** *
+   5:src/main.c    **** * License terms: STMicroelectronics Proprietary in accordance with licensing
+   6:src/main.c    **** * terms SLA0098 at www.st.com.
+   7:src/main.c    **** *
+   8:src/main.c    **** * THIS SOFTWARE IS DISTRIBUTED "AS IS," AND ALL WARRANTIES ARE DISCLAIMED,
+   9:src/main.c    **** * INCLUDING MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
+  10:src/main.c    **** *
+  11:src/main.c    **** * EVALUATION ONLY - NOT FOR USE IN PRODUCTION
+  12:src/main.c    **** *****************************************************************************/
+  13:src/main.c    **** 
+  14:src/main.c    **** #include <test_env.h>
+  15:src/main.c    **** 
+  16:src/main.c    **** #include "driver_headfile.h"
+  17:src/main.c    **** 
+  18:src/main.c    **** // 打开新的工程或者工程移动了位置务必执行以下操作
+  19:src/main.c    **** // 第一步 关闭所有打开的文件
+  20:src/main.c    **** // 第二步 project->clean  等待下方进度条走完
+  21:src/main.c    **** 
+  22:src/main.c    **** 
+  23:src/main.c    **** // *************************** 例程硬件连接说明 ***************************
+  24:src/main.c    **** //      使用 Type-C 连接开发板供电 再使用 StellarLINK 连接调试接口即可
+  25:src/main.c    **** //      使用 Type-C 连接开发板供电 再使用 StellarLINK 连接调试接口即可
+  26:src/main.c    **** //      使用 Type-C 连接开发板供电 再使用 StellarLINK 连接调试接口即可
+  27:src/main.c    **** 
+  28:src/main.c    **** 
+  29:src/main.c    **** // *************************** 例程测试说明 ***************************
+  30:src/main.c    **** // 1.这是一个空工程 用于自行编写程序
+  31:src/main.c    **** 
+  32:src/main.c    **** 
+  33:src/main.c    **** //-------------------------------------------------------------------------------------------------
+  34:src/main.c    **** // 函数简介     主函数
+  35:src/main.c    **** // 参数说明     void            无参数
+  36:src/main.c    **** // 返回参数     void            无返回值
+  37:src/main.c    **** // 使用示例
+  38:src/main.c    **** // 备注信息
+  39:src/main.c    **** //-------------------------------------------------------------------------------------------------
+  40:src/main.c    **** int main (void)
+  41:src/main.c    **** {
+  33              		.loc 1 41 1
+  34              		.cfi_startproc
+  35              		@ args = 0, pretend = 0, frame = 0
+  36              		@ frame_needed = 0, uses_anonymous_args = 0
+  37 0000 08B5     		push	{r3, lr}
+  38              		.cfi_def_cfa_offset 8
+  39              		.cfi_offset 3, -8
+  40              		.cfi_offset 14, -4
+  42:src/main.c    ****     osal_sys_unlock();                                                          // 启用所有中�
+  41              		.loc 1 42 5
+  42 0002 FFF7FEFF 		bl	osal_sys_unlock
+  43:src/main.c    **** 
+  44:src/main.c    ****     test_env_init((TestInit_t)(                                                 // 这个接口用�
+  43              		.loc 1 44 5
+  44 0006 1F20     		movs	r0, #31
+  45 0008 FFF7FEFF 		bl	test_env_init
+  45:src/main.c    ****         TEST_INIT_CLOCK    |                                                    // 默认时钟配�
+  46:src/main.c    ****         TEST_INIT_GPIO     |                                                    // 这里其实只�
+  47:src/main.c    ****         TEST_INIT_BOARD    |                                                    // 默认引脚配�
+  48:src/main.c    ****         TEST_INIT_IRQ      |                                                    // 启用中断
+  49:src/main.c    ****         TEST_INIT_OSAL));                                                       // 启用 OSAL 组�
+  50:src/main.c    **** 
+  51:src/main.c    ****     debug_uart_init();                                                          // 以默认配置�
+  46              		.loc 1 51 5
+  47 000c FFF7FEFF 		bl	debug_uart_init
+  52:src/main.c    ****     system_rgb_pwm_init();                                                      // 初始化 RGB �
+  48              		.loc 1 52 5
+  49 0010 FFF7FEFF 		bl	system_rgb_pwm_init
+  53:src/main.c    **** 
+  54:src/main.c    ****     printf("Running.\r\n");
+  50              		.loc 1 54 5
+  51 0014 0348     		ldr	r0, .L3
+  52 0016 FFF7FEFF 		bl	puts
+  53              	.L2:
+  55:src/main.c    ****     for( ; ; )                                                                  // 主循环的代�
+  56:src/main.c    ****     {
+  57:src/main.c    ****         osal_delay_millisec(200U);
+  54              		.loc 1 57 9 discriminator 1
+  55 001a C820     		movs	r0, #200
+  56 001c FFF7FEFF 		bl	osal_delay_millisec
+  57 0020 FBE7     		b	.L2
+  58              	.L4:
+  59 0022 00BF     		.align	2
+  60              	.L3:
+  61 0024 00000000 		.word	.LC0
+  62              		.cfi_endproc
+  63              	.LFE485:
+  65              		.text
+  66              	.Letext0:
+  67              		.file 2 "../../../SDKS/StellarESDK-1.5.0/Projects/SDKTests/CommonBuild/include/test_env.h"
+DEFINED SYMBOLS
+                            *ABS*:00000000 main.c
+C:\Users\Lenovo\AppData\Local\Temp\ccAq8BpP.s:19     .rodata:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccAq8BpP.s:23     .text.main:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccAq8BpP.s:30     .text.main:00000000 main
+C:\Users\Lenovo\AppData\Local\Temp\ccAq8BpP.s:61     .text.main:00000024 $d
+                           .group:00000000 wm4.0.109dd51b3adcb2440ee3b859b449e337
+                           .group:00000000 wm4.stdbool.h.29.07dce69c3b78884144b7f7bd19483461
+                           .group:00000000 wm4.stddef.h.39.27677723d43e5b5a7afdf8d798429f1d
+                           .group:00000000 wm4._newlib_version.h.4.bfdf54b0af045d4a71376ae00f63a22c
+                           .group:00000000 wm4.features.h.33.5bd1eea2d80518b50f7af0b5ce6750e0
+                           .group:00000000 wm4._default_types.h.15.247e5cd201eca3442cbf5404108c4935
+                           .group:00000000 wm4._intsup.h.10.48bafbb683905c4daa4565a85aeeb264
+                           .group:00000000 wm4._stdint.h.10.c24fa3af3bc1706662bb5593a907e841
+                           .group:00000000 wm4.stdint.h.23.d53047a68f4a85177f80b422d52785ed
+                           .group:00000000 wm4.typedefs.h.36.07fe3956b4e751037cfee70edcd0b397
+                           .group:00000000 wm4.clock_cfg.h.24.0aed3cee9ecce947225a304181294191
+                           .group:00000000 wm4.sr5e1xx.h.22.e5c808533cc52ed19fb0830cd7d98924
+                           .group:00000000 wm4.cmsis_version.h.32.0f826810625204eca22a19868bdc7586
+                           .group:00000000 wm4.core_cm7.h.66.8ab2de36917d6fcae18019067fda13e0
+                           .group:00000000 wm4.cmsis_gcc.h.26.498d0ad17a45fc9ef20fdc01caf02259
+                           .group:00000000 wm4.core_cm7.h.174.43edb295ecdaadad738f48ba6011ffad
+                           .group:00000000 wm4.mpu_armv7.h.32.83326921a797fa9d6f70449916b4b839
+                           .group:00000000 wm4.cachel1_armv7.h.32.abd77761a989e008b0c60891114a33c7
+                           .group:00000000 wm4.SR5E1_ADC.h.14.21608e6aff125ba995dd767d6d8dc311
+                           .group:00000000 wm4.SR5E1_CEM.h.14.01fe5742c8f1ae35b1f3af05932f702e
+                           .group:00000000 wm4.SR5E1_CMU.h.14.2617b38b159abe38028862394531e06d
+                           .group:00000000 wm4.SR5E1_COMP.h.14.4b6fdfe4f5f7fd9bedf3a99b98bdf4cd
+                           .group:00000000 wm4.SR5E1_CORDIC.h.14.354fbf7c9eaf6963d38eaa25cf28ffe8
+                           .group:00000000 wm4.SR5E1_CRC.h.14.c64d0f7767671ddb92e9ead0a1162100
+                           .group:00000000 wm4.SR5E1_DAC.h.14.8c26a0ff04b0cfeb55306cc3f22187b8
+                           .group:00000000 wm4.SR5E1_DBGMCU.h.14.427df893d53a8044654f017ba01c25ed
+                           .group:00000000 wm4.SR5E1_DMA.h.14.a7f9a92f844b40a86965798c2e64240b
+                           .group:00000000 wm4.SR5E1_DMAMUX.h.14.471b3b4dfd4d41515f1df49493698866
+                           .group:00000000 wm4.SR5E1_EXTI.h.14.a325ea3fe89cd84894660551c33241ea
+                           .group:00000000 wm4.SR5E1_FCCU.h.14.0ebf0f0f36e079d28613ad2c80e17e23
+                           .group:00000000 wm4.SR5E1_FDCAN.h.14.ac57101fad5dbc798bfb93f34c899de7
+                           .group:00000000 wm4.SR5E1_FLASH_REG_ITF.h.14.d23d1d44923f9b20b8c8fdb51d66aefd
+                           .group:00000000 wm4.SR5E1_GPIO.h.14.1c84071e130d7c64b62470ab0e18a1f1
+                           .group:00000000 wm4.SR5E1_HRTIM.h.24.03932387d2522e6bd5c772a4edaf2f5d
+                           .group:00000000 wm4.SR5E1_HSEM.h.14.cbe70eee519f01b16452c3f8c99d8df1
+                           .group:00000000 wm4.SR5E1_I2C.h.14.350ba3e0f4fd57828457efa80135c36c
+                           .group:00000000 wm4.SR5E1_IWDG.h.14.20b7c5f05cf7ae94464c360d7af3660d
+                           .group:00000000 wm4.SR5E1_MEMU.h.15.51e0bd4a5a7da8efd2d860de95372032
+                           .group:00000000 wm4.SR5E1_NVM_CTRL.h.14.5f442617f0628d4f16258f211c614ef9
+                           .group:00000000 wm4.SR5E1_PLLDIG.h.14.bd87a8e6917eee17dae2f312c8e5fa53
+                           .group:00000000 wm4.SR5E1_PMC_DIG.h.14.6b7406ff48d7bcd1e53033a370604200
+                           .group:00000000 wm4.SR5E1_RCC.h.14.56734803c71534de286e793a53649740
+                           .group:00000000 wm4.SR5E1_RTC.h.14.47037cbc7d8175dbf2be1dc0bb955e3f
+                           .group:00000000 wm4.SR5E1_SD_ADC.h.14.552b97d0b8f3c1fd4df6d8964b2f1a80
+                           .group:00000000 wm4.SR5E1_SMPU.h.14.8ce5bb6d5d7c579cd725f492f46e9085
+                           .group:00000000 wm4.SR5E1_SPI.h.14.42d52112e540f85ade4d9135f8b87d72
+                           .group:00000000 wm4.SR5E1_SSCM.h.14.8e6a2ad0ce5fca422fc3d69939b6125b
+                           .group:00000000 wm4.SR5E1_SYSCFG.h.14.02b969490118ce4069914b5e94f7ca65
+                           .group:00000000 wm4.SR5E1_TDM.h.14.a40ed7928cad243a57fd233fccf01ad2
+                           .group:00000000 wm4.SR5E1_TIM.h.14.05b8efc5395873619642d61a4b0b5a54
+                           .group:00000000 wm4.SR5E1_UART.h.14.eec3ab82b02b3bdb3de500483675b83f
+                           .group:00000000 wm4.SR5E1_WWDG.h.14.59b45efc70e442cc6ef03702aad4ad88
+                           .group:00000000 wm4.irq_numbers.h.38.df804d94366366e07bbf001164f70baa
+                           .group:00000000 wm4.regs.h.23.2ac145b4f57126d16daed5fbd86d99c6
+                           .group:00000000 wm4.clock.h.37.80236c5607fdd9eb9275e5111a4191c3
+                           .group:00000000 wm4.gpio.h.25.d41a0c19fda8c2de42e666afb48ec15a
+                           .group:00000000 wm4.irq.h.37.78714f25754c8b09d1428599101f6cc7
+                           .group:00000000 wm4.osal.h.23.3c8c063d5d712ffba7d9086068a59ae1
+                           .group:00000000 wm4.test_env.h.57.690797a2e7b6aa0f01d5a7ba687211c6
+                           .group:00000000 wm4.Config.h.29.46d3719781673e5e675227513282e9ae
+                           .group:00000000 wm4.stdarg.h.31.b55da1089056868966f25de5dbfc7d3c
+                           .group:00000000 wm4.ieeefp.h.77.2bc94c1d1ed8b02df437510a04ac1e45
+                           .group:00000000 wm4.newlib.h.8.7cb3972cd43265932d4782d5eb589854
+                           .group:00000000 wm4.config.h.224.c701144a7b0518c6ee9b9b5465b79f81
+                           .group:00000000 wm4._ansi.h.31.de524f58584151836e90d8620a16f8e8
+                           .group:00000000 wm4.stdlib.h.13.4ed386f5c1a80d71e72172885d946ef2
+                           .group:00000000 wm4.stddef.h.155.ba788add86a0e365f264484f110c3c29
+                           .group:00000000 wm4._types.h.20.dd0d04dca3800a0d2a6129b87f3adbb2
+                           .group:00000000 wm4.stddef.h.155.3588ebfdd1e8c7ede80509bb9c3b8009
+                           .group:00000000 wm4._types.h.127.34941de1b2539d59d5cac00e0dd27a45
+                           .group:00000000 wm4.reent.h.17.e292bf8b0bec6c96e131a54347145a30
+                           .group:00000000 wm4.lock.h.2.1461d1fff82dffe8bfddc23307f6484f
+                           .group:00000000 wm4.reent.h.77.dcd6129ff07fe81bd5636db29abe53b2
+                           .group:00000000 wm4.cdefs.h.49.a54b2d5c07711bc7320a3fea9f12cb56
+                           .group:00000000 wm4.alloca.h.8.dfc0c703c47ec3e69746825b17d9e66d
+                           .group:00000000 wm4.stdlib.h.56.f4862cfbf4363a1db01842d5bdf72c18
+                           .group:00000000 wm4.stdio.h.27.3fc80220048df77954e38daec3bb9670
+                           .group:00000000 wm4.types.h.40.8b6acba56cefbb11746718204edc8f5e
+                           .group:00000000 wm4._endian.h.31.65a10590763c3dde1ac4a7f66d7d4891
+                           .group:00000000 wm4.endian.h.9.49f3a4695c1b61e8a0808de3c4a106cb
+                           .group:00000000 wm4._timeval.h.32.bec3221fa7a9bb0bdde696c9c57e47d2
+                           .group:00000000 wm4.timespec.h.41.d855182eb0e690443ab8651bcedca6e1
+                           .group:00000000 wm4.select.h.19.40cd3f2bfc456b193b790c2754690ebf
+                           .group:00000000 wm4.types.h.51.5571ec98f267d17d3c670b7a3ba33afa
+                           .group:00000000 wm4.sched.h.22.c60982713a5c428609783c78f9c78d95
+                           .group:00000000 wm4._pthreadtypes.h.36.fcee9961c35163dde6267ef772ad1972
+                           .group:00000000 wm4.stdio.h.2.4aa87247282eca6c8f36f9de33d8df1a
+                           .group:00000000 wm4.stdio.h.81.932d0c162786b883f622b8d05c120c78
+                           .group:00000000 wm4.string.h.8.c4b8571ce60dff2817f43fec8b86aecd
+                           .group:00000000 wm4.zf_common_typedef.h.33.2841b0ad3d4234218d23767b0362fd31
+                           .group:00000000 wm4.errno.h.2.ba016d646105af6cad23be83630b6a3f
+                           .group:00000000 wm4.errno.h.9.1ecd7b1049497a0ab61da0f6cbd4b0c6
+                           .group:00000000 wm4.dmamux.h.25.337aea179f6dbcc87c52aae26d38f76e
+                           .group:00000000 wm4.dma.h.40.f77dd217a06ceba13a3cfdd4102a73c1
+                           .group:00000000 wm4.debug_uart.h.29.19134a87a1b7aff397383db5871b5850
+                           .group:00000000 wm4.hrtim.h.25.3b303c93692c4da0490da1c54b48f9b5
+                           .group:00000000 wm4.hrtim_pwm.h.16.b3acf7056e5f7baf900321761fc7c928
+                           .group:00000000 wm4.saradc.h.25.e5a70aef9ec4fddf35f2b7cc0c9cf1bc
+                           .group:00000000 wm4.sradc_sample.h.17.141df29cd77a075accec1783d207a9c2
+                           .group:00000000 wm4.can.h.25.3cfccb6c630ada4f656cab597e231e58
+                           .group:00000000 wm4.can_config.h.15.d400ecdd6cf0ccdf6322ed0d98720771
+                           .group:00000000 wm4.exti.h.25.21597c35d9630b0985ce88d2c41f4ea4
+                           .group:00000000 wm4.zf_device_imu660ra.h.16.9ccfeceed7047292fe9d33e918105ddf
+                           .group:00000000 wm4.tim.h.25.abb0e1bb75fd3cd35c0ceddb01fa073b
+                           .group:00000000 wm4.zf_device_ips200.h.17.3da9d96137ce68f729a4486867cd2a08
+                           .group:00000000 wm4.zf_device_spi_encoder.h.9.9a863bfaffdf5e1a4a5c4d6b9b28bd4c
+                           .group:00000000 wm4.zf_device_wireless_uart.h.9.29592c9a31cc8c4e214bac92de56af90
+                           .group:00000000 wm4.seekfree_assistant.h.36.0dfd5f44f215d4bbf9b845814f5189cb
+
+UNDEFINED SYMBOLS
+osal_sys_unlock
+test_env_init
+debug_uart_init
+system_rgb_pwm_init
+puts
+osal_delay_millisec

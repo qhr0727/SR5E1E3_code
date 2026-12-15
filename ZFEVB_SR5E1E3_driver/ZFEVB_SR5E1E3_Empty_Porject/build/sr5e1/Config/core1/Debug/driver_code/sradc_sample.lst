@@ -1,0 +1,560 @@
+   1              		.cpu cortex-m7
+   2              		.arch armv7e-m
+   3              		.fpu fpv5-d16
+   4              		.eabi_attribute 28, 1
+   5              		.eabi_attribute 20, 1
+   6              		.eabi_attribute 21, 1
+   7              		.eabi_attribute 23, 3
+   8              		.eabi_attribute 24, 1
+   9              		.eabi_attribute 25, 1
+  10              		.eabi_attribute 26, 1
+  11              		.eabi_attribute 30, 6
+  12              		.eabi_attribute 34, 1
+  13              		.eabi_attribute 18, 4
+  14              		.file	"sradc_sample.c"
+  15              		.text
+  16              	.Ltext0:
+  17              		.cfi_sections	.debug_frame
+  18              		.global	sradc_sample_flag
+  19              		.section	.bss.sradc_sample_flag,"aw",%nobits
+  22              	sradc_sample_flag:
+  23 0000 00       		.space	1
+  24              		.global	sradc_sample_buffer
+  25              		.section	.bss.sradc_sample_buffer,"aw",%nobits
+  26              		.align	2
+  29              	sradc_sample_buffer:
+  30 0000 00000000 		.space	18
+  30      00000000 
+  30      00000000 
+  30      00000000 
+  30      0000
+  31              		.global	sradc_index_list
+  32              		.section	.data.sradc_index_list,"aw"
+  33              		.align	2
+  36              	sradc_index_list:
+  37 0000 00000000 		.word	DRV_ADC2
+  38 0004 00000000 		.word	DRV_ADC3
+  39 0008 00000000 		.word	DRV_ADC4
+  40              		.section	.text.sradc_sample,"ax",%progbits
+  41              		.align	1
+  42              		.p2align 4,,15
+  43              		.global	sradc_sample
+  44              		.syntax unified
+  45              		.thumb
+  46              		.thumb_func
+  48              	sradc_sample:
+  49              	.LFB479:
+  50              		.file 1 "driver_code/sradc_sample.c"
+   1:driver_code/sradc_sample.c **** /*
+   2:driver_code/sradc_sample.c ****  * sradc_sample.c
+   3:driver_code/sradc_sample.c ****  *
+   4:driver_code/sradc_sample.c ****  *  Created on: 2024年2月22日
+   5:driver_code/sradc_sample.c ****  *      Author: SEEKFREE_Teternal
+   6:driver_code/sradc_sample.c ****  */
+   7:driver_code/sradc_sample.c **** 
+   8:driver_code/sradc_sample.c **** #include "sradc_sample.h"
+   9:driver_code/sradc_sample.c **** 
+  10:driver_code/sradc_sample.c **** #define SRADC_SAMPLE_CHANNEL_LIST       {   ADC_CH_IN1, ADC_CH_IN2, ADC_CH_IN3, \
+  11:driver_code/sradc_sample.c ****                                             ADC_CH_IN1, ADC_CH_IN2, ADC_CH_IN3, \
+  12:driver_code/sradc_sample.c ****                                             ADC_CH_IN1, ADC_CH_IN2, ADC_CH_IN3 }
+  13:driver_code/sradc_sample.c **** #define SRADC_SAMPLE_INDEX_LIST         {   &SRADC_PART1_INDEX, &SRADC_PART2_INDEX, &SRADC_PART3_IN
+  14:driver_code/sradc_sample.c **** 
+  15:driver_code/sradc_sample.c **** uint8_t         sradc_sample_flag;
+  16:driver_code/sradc_sample.c **** adc_sample_t    sradc_sample_buffer[SRADC_SAMPLE_CHANNEL_MAX];
+  17:driver_code/sradc_sample.c **** adc_driver_t    *sradc_index_list[SRADC_SAMPLE_INDEX_MAX]   = SRADC_SAMPLE_INDEX_LIST;
+  18:driver_code/sradc_sample.c **** 
+  19:driver_code/sradc_sample.c **** //-------------------------------------------------------------------------------------------------
+  20:driver_code/sradc_sample.c **** // 函数简介     SRADC 数据采样 超时会退出
+  21:driver_code/sradc_sample.c **** // 参数说明     void
+  22:driver_code/sradc_sample.c **** // 返回参数     void
+  23:driver_code/sradc_sample.c **** // 使用示例     sradc_sample();
+  24:driver_code/sradc_sample.c **** // 备注信息
+  25:driver_code/sradc_sample.c **** //-------------------------------------------------------------------------------------------------
+  26:driver_code/sradc_sample.c **** void sradc_sample (void)
+  27:driver_code/sradc_sample.c **** {
+  51              		.loc 1 27 1
+  52              		.cfi_startproc
+  53              		@ args = 0, pretend = 0, frame = 8
+  54              		@ frame_needed = 0, uses_anonymous_args = 0
+  55 0000 00B5     		push	{lr}
+  56              		.cfi_def_cfa_offset 4
+  57              		.cfi_offset 14, -4
+  58 0002 83B0     		sub	sp, sp, #12
+  59              		.cfi_def_cfa_offset 16
+  28:driver_code/sradc_sample.c ****     uint8_t state_temp = 0;
+  60              		.loc 1 28 13
+  61 0004 0023     		movs	r3, #0
+  62 0006 8DF80730 		strb	r3, [sp, #7]
+  29:driver_code/sradc_sample.c ****     int16_t timeout_counter = SRADC_SAMPLE_TIMEROUT_MAX;
+  63              		.loc 1 29 13
+  64 000a 40F2FF13 		movw	r3, #511
+  65 000e ADF80430 		strh	r3, [sp, #4]	@ movhi
+  66              	.LBB2:
+  30:driver_code/sradc_sample.c **** 
+  31:driver_code/sradc_sample.c ****     for(uint8_t i = 0; i < SRADC_SAMPLE_INDEX_MAX; i ++)
+  67              		.loc 1 31 17
+  68 0012 0023     		movs	r3, #0
+  69 0014 8DF80330 		strb	r3, [sp, #3]
+  70              		.loc 1 31 5
+  71 0018 0CE0     		b	.L2
+  72              	.L3:
+  32:driver_code/sradc_sample.c ****     {
+  33:driver_code/sradc_sample.c ****         adc_start_regular(sradc_index_list[i]);                                 // 启动所有的�
+  73              		.loc 1 33 9 discriminator 3
+  74 001a 9DF80330 		ldrb	r3, [sp, #3]	@ zero_extendqisi2
+  75 001e 2A4A     		ldr	r2, .L10
+  76 0020 52F82330 		ldr	r3, [r2, r3, lsl #2]
+  77 0024 1846     		mov	r0, r3
+  78 0026 FFF7FEFF 		bl	adc_start_regular
+  31:driver_code/sradc_sample.c ****     {
+  79              		.loc 1 31 54 discriminator 3
+  80 002a 9DF80330 		ldrb	r3, [sp, #3]	@ zero_extendqisi2
+  81 002e 0133     		adds	r3, r3, #1
+  82 0030 8DF80330 		strb	r3, [sp, #3]
+  83              	.L2:
+  31:driver_code/sradc_sample.c ****     {
+  84              		.loc 1 31 5 discriminator 1
+  85 0034 9DF80330 		ldrb	r3, [sp, #3]	@ zero_extendqisi2
+  86 0038 022B     		cmp	r3, #2
+  87 003a EED9     		bls	.L3
+  88              	.LBE2:
+  34:driver_code/sradc_sample.c ****     }
+  35:driver_code/sradc_sample.c ****     while(timeout_counter --)                                                   // 超时退出
+  89              		.loc 1 35 10
+  90 003c 35E0     		b	.L4
+  91              	.L9:
+  36:driver_code/sradc_sample.c ****     {
+  37:driver_code/sradc_sample.c ****         if(sradc_index_list[0]->adc->ISR & ADC_ISR_EOS)                         // 等待转换完�
+  92              		.loc 1 37 28
+  93 003e 224B     		ldr	r3, .L10
+  94 0040 1B68     		ldr	r3, [r3]
+  95              		.loc 1 37 31
+  96 0042 1B68     		ldr	r3, [r3]
+  97              		.loc 1 37 36
+  98 0044 1B68     		ldr	r3, [r3]
+  99              		.loc 1 37 42
+ 100 0046 03F00803 		and	r3, r3, #8
+ 101              		.loc 1 37 11
+ 102 004a 002B     		cmp	r3, #0
+ 103 004c 05D0     		beq	.L5
+  38:driver_code/sradc_sample.c ****         {
+  39:driver_code/sradc_sample.c ****             state_temp |= 0x01;
+ 104              		.loc 1 39 24
+ 105 004e 9DF80730 		ldrb	r3, [sp, #7]
+ 106 0052 43F00103 		orr	r3, r3, #1
+ 107 0056 8DF80730 		strb	r3, [sp, #7]
+ 108              	.L5:
+  40:driver_code/sradc_sample.c ****         }
+  41:driver_code/sradc_sample.c ****         if(sradc_index_list[1]->adc->ISR & ADC_ISR_EOS)                         // 等待转换完�
+ 109              		.loc 1 41 28
+ 110 005a 1B4B     		ldr	r3, .L10
+ 111 005c 5B68     		ldr	r3, [r3, #4]
+ 112              		.loc 1 41 31
+ 113 005e 1B68     		ldr	r3, [r3]
+ 114              		.loc 1 41 36
+ 115 0060 1B68     		ldr	r3, [r3]
+ 116              		.loc 1 41 42
+ 117 0062 03F00803 		and	r3, r3, #8
+ 118              		.loc 1 41 11
+ 119 0066 002B     		cmp	r3, #0
+ 120 0068 05D0     		beq	.L6
+  42:driver_code/sradc_sample.c ****         {
+  43:driver_code/sradc_sample.c ****             state_temp |= 0x02;
+ 121              		.loc 1 43 24
+ 122 006a 9DF80730 		ldrb	r3, [sp, #7]
+ 123 006e 43F00203 		orr	r3, r3, #2
+ 124 0072 8DF80730 		strb	r3, [sp, #7]
+ 125              	.L6:
+  44:driver_code/sradc_sample.c ****         }
+  45:driver_code/sradc_sample.c ****         if(sradc_index_list[2]->adc->ISR & ADC_ISR_EOS)                         // 等待转换完�
+ 126              		.loc 1 45 28
+ 127 0076 144B     		ldr	r3, .L10
+ 128 0078 9B68     		ldr	r3, [r3, #8]
+ 129              		.loc 1 45 31
+ 130 007a 1B68     		ldr	r3, [r3]
+ 131              		.loc 1 45 36
+ 132 007c 1B68     		ldr	r3, [r3]
+ 133              		.loc 1 45 42
+ 134 007e 03F00803 		and	r3, r3, #8
+ 135              		.loc 1 45 11
+ 136 0082 002B     		cmp	r3, #0
+ 137 0084 05D0     		beq	.L7
+  46:driver_code/sradc_sample.c ****         {
+  47:driver_code/sradc_sample.c ****             state_temp |= 0x04;
+ 138              		.loc 1 47 24
+ 139 0086 9DF80730 		ldrb	r3, [sp, #7]
+ 140 008a 43F00403 		orr	r3, r3, #4
+ 141 008e 8DF80730 		strb	r3, [sp, #7]
+ 142              	.L7:
+  48:driver_code/sradc_sample.c ****         }
+  49:driver_code/sradc_sample.c ****         if(0x07 == state_temp)                                                  // 三个模块都�
+ 143              		.loc 1 49 11
+ 144 0092 9DF80730 		ldrb	r3, [sp, #7]	@ zero_extendqisi2
+ 145 0096 072B     		cmp	r3, #7
+ 146 0098 07D1     		bne	.L4
+  50:driver_code/sradc_sample.c ****         {
+  51:driver_code/sradc_sample.c ****             sradc_sample_flag |= 0x01;
+ 147              		.loc 1 51 31
+ 148 009a 0C4B     		ldr	r3, .L10+4
+ 149 009c 1B78     		ldrb	r3, [r3]	@ zero_extendqisi2
+ 150 009e 43F00103 		orr	r3, r3, #1
+ 151 00a2 DAB2     		uxtb	r2, r3
+ 152 00a4 094B     		ldr	r3, .L10+4
+ 153 00a6 1A70     		strb	r2, [r3]
+  52:driver_code/sradc_sample.c ****             break;
+ 154              		.loc 1 52 13
+ 155 00a8 09E0     		b	.L8
+ 156              	.L4:
+  35:driver_code/sradc_sample.c ****     {
+ 157              		.loc 1 35 27
+ 158 00aa BDF90430 		ldrsh	r3, [sp, #4]
+ 159 00ae 9AB2     		uxth	r2, r3
+ 160 00b0 013A     		subs	r2, r2, #1
+ 161 00b2 92B2     		uxth	r2, r2
+ 162 00b4 ADF80420 		strh	r2, [sp, #4]	@ movhi
+  35:driver_code/sradc_sample.c ****     {
+ 163              		.loc 1 35 10
+ 164 00b8 002B     		cmp	r3, #0
+ 165 00ba C0D1     		bne	.L9
+  53:driver_code/sradc_sample.c ****         }
+  54:driver_code/sradc_sample.c ****     }
+  55:driver_code/sradc_sample.c **** }
+ 166              		.loc 1 55 1
+ 167 00bc 00BF     		nop
+ 168              	.L8:
+ 169 00be 00BF     		nop
+ 170 00c0 03B0     		add	sp, sp, #12
+ 171              		.cfi_def_cfa_offset 4
+ 172              		@ sp needed
+ 173 00c2 5DF804FB 		ldr	pc, [sp], #4
+ 174              	.L11:
+ 175 00c6 00BF     		.align	2
+ 176              	.L10:
+ 177 00c8 00000000 		.word	sradc_index_list
+ 178 00cc 00000000 		.word	sradc_sample_flag
+ 179              		.cfi_endproc
+ 180              	.LFE479:
+ 182              		.section	.rodata
+ 183              		.align	2
+ 184              	.LC0:
+ 185 0000 10000000 		.word	16
+ 186 0004 03000000 		.word	3
+ 187 0008 0A000000 		.word	10
+ 188              		.align	2
+ 189              	.LC1:
+ 190 000c 01020301 		.ascii	"\001\002\003\001\002\003\001\002\003"
+ 190      02030102 
+ 190      03
+ 191              		.section	.text.sradc_init,"ax",%progbits
+ 192              		.align	1
+ 193              		.p2align 4,,15
+ 194              		.global	sradc_init
+ 195              		.syntax unified
+ 196              		.thumb
+ 197              		.thumb_func
+ 199              	sradc_init:
+ 200              	.LFB480:
+  56:driver_code/sradc_sample.c **** 
+  57:driver_code/sradc_sample.c **** //-------------------------------------------------------------------------------------------------
+  58:driver_code/sradc_sample.c **** // 函数简介     SRADC 采样引脚配置与参数设置
+  59:driver_code/sradc_sample.c **** // 参数说明     void
+  60:driver_code/sradc_sample.c **** // 返回参数     void
+  61:driver_code/sradc_sample.c **** // 使用示例     sradc_init();
+  62:driver_code/sradc_sample.c **** // 备注信息
+  63:driver_code/sradc_sample.c **** //-------------------------------------------------------------------------------------------------
+  64:driver_code/sradc_sample.c **** void sradc_init (void)
+  65:driver_code/sradc_sample.c **** {
+ 201              		.loc 1 65 1
+ 202              		.cfi_startproc
+ 203              		@ args = 0, pretend = 0, frame = 32
+ 204              		@ frame_needed = 0, uses_anonymous_args = 0
+ 205 0000 00B5     		push	{lr}
+ 206              		.cfi_def_cfa_offset 4
+ 207              		.cfi_offset 14, -4
+ 208 0002 8BB0     		sub	sp, sp, #44
+ 209              		.cfi_def_cfa_offset 48
+  66:driver_code/sradc_sample.c ****     adc_dma_conf_t  adc_dma_conf                                = {DMA_STREAM_ID_ANY, DMA_PRIORITY_
+ 210              		.loc 1 66 21
+ 211 0004 434A     		ldr	r2, .L17
+ 212 0006 06AB     		add	r3, sp, #24
+ 213 0008 07CA     		ldm	r2, {r0, r1, r2}
+ 214 000a 83E80700 		stm	r3, {r0, r1, r2}
+  67:driver_code/sradc_sample.c ****     uint8_t         sradc_channel_list[SRADC_SAMPLE_CHANNEL_MAX]= SRADC_SAMPLE_CHANNEL_LIST;
+ 215              		.loc 1 67 21
+ 216 000e 424A     		ldr	r2, .L17+4
+ 217 0010 03AB     		add	r3, sp, #12
+ 218 0012 07CA     		ldm	r2, {r0, r1, r2}
+ 219 0014 03C3     		stmia	r3!, {r0, r1}
+ 220 0016 1A70     		strb	r2, [r3]
+  68:driver_code/sradc_sample.c **** 
+  69:driver_code/sradc_sample.c ****     SYSCFG->ADC_BIASEN = SYSCFG_ADC_BIASEN_GLOBAL_BIAS_EN;                      // 它需要 SYSCFG
+ 221              		.loc 1 69 11
+ 222 0018 4FF08443 		mov	r3, #1107296256
+ 223              		.loc 1 69 24
+ 224 001c 0122     		movs	r2, #1
+ 225 001e 1A63     		str	r2, [r3, #48]
+ 226              	.LBB3:
+  70:driver_code/sradc_sample.c **** 
+  71:driver_code/sradc_sample.c ****     for(uint8_t i = 0; i < SRADC_SAMPLE_INDEX_MAX; i ++)                        // 实际上开发�
+ 227              		.loc 1 71 17
+ 228 0020 0023     		movs	r3, #0
+ 229 0022 8DF82730 		strb	r3, [sp, #39]
+ 230              		.loc 1 71 5
+ 231 0026 6CE0     		b	.L13
+ 232              	.L16:
+  72:driver_code/sradc_sample.c ****     {
+  73:driver_code/sradc_sample.c ****         adc_init(sradc_index_list[i]);                                          // 初始化对应�
+ 233              		.loc 1 73 9
+ 234 0028 9DF82730 		ldrb	r3, [sp, #39]	@ zero_extendqisi2
+ 235 002c 3B4A     		ldr	r2, .L17+8
+ 236 002e 52F82330 		ldr	r3, [r2, r3, lsl #2]
+ 237 0032 1846     		mov	r0, r3
+ 238 0034 FFF7FEFF 		bl	adc_init
+  74:driver_code/sradc_sample.c **** 
+  75:driver_code/sradc_sample.c ****         adc_set_data_res(sradc_index_list[i], SRADC_RES_DEFAULT);               // 精度设置
+ 239              		.loc 1 75 9
+ 240 0038 9DF82730 		ldrb	r3, [sp, #39]	@ zero_extendqisi2
+ 241 003c 374A     		ldr	r2, .L17+8
+ 242 003e 52F82330 		ldr	r3, [r2, r3, lsl #2]
+ 243 0042 0021     		movs	r1, #0
+ 244 0044 1846     		mov	r0, r3
+ 245 0046 FFF7FEFF 		bl	adc_set_data_res
+  76:driver_code/sradc_sample.c ****         adc_set_dma_conf(sradc_index_list[i], &adc_dma_conf);                   // 配置 DMA 数�
+ 246              		.loc 1 76 9
+ 247 004a 9DF82730 		ldrb	r3, [sp, #39]	@ zero_extendqisi2
+ 248 004e 334A     		ldr	r2, .L17+8
+ 249 0050 52F82330 		ldr	r3, [r2, r3, lsl #2]
+ 250 0054 06AA     		add	r2, sp, #24
+ 251 0056 1146     		mov	r1, r2
+ 252 0058 1846     		mov	r0, r3
+ 253 005a FFF7FEFF 		bl	adc_set_dma_conf
+  77:driver_code/sradc_sample.c ****         adc_set_reg_mode(sradc_index_list[i], ADC_REG_SINGLE);                  // 单次序列转�
+ 254              		.loc 1 77 9
+ 255 005e 9DF82730 		ldrb	r3, [sp, #39]	@ zero_extendqisi2
+ 256 0062 2E4A     		ldr	r2, .L17+8
+ 257 0064 52F82330 		ldr	r3, [r2, r3, lsl #2]
+ 258 0068 0021     		movs	r1, #0
+ 259 006a 1846     		mov	r0, r3
+ 260 006c FFF7FEFF 		bl	adc_set_reg_mode
+  78:driver_code/sradc_sample.c **** 
+  79:driver_code/sradc_sample.c ****         adc_set_seq(                                                            // 配置序列转�
+ 261              		.loc 1 79 9
+ 262 0070 9DF82730 		ldrb	r3, [sp, #39]	@ zero_extendqisi2
+ 263 0074 294A     		ldr	r2, .L17+8
+ 264 0076 52F82300 		ldr	r0, [r2, r3, lsl #2]
+  80:driver_code/sradc_sample.c ****             sradc_index_list[i],                                                // 对应 SRADC 模
+  81:driver_code/sradc_sample.c ****             ADC_REG_CONV,                                                       // 转换
+  82:driver_code/sradc_sample.c ****             SRADC_SAMPLE_PART_CHANNEL_MAX,                                      // 该模块的通�
+  83:driver_code/sradc_sample.c ****             &sradc_channel_list[i * SRADC_SAMPLE_PART_CHANNEL_MAX],             // 通道列表
+ 265              		.loc 1 83 35
+ 266 007a 9DF82720 		ldrb	r2, [sp, #39]	@ zero_extendqisi2
+ 267 007e 1346     		mov	r3, r2
+ 268 0080 5B00     		lsls	r3, r3, #1
+ 269 0082 1344     		add	r3, r3, r2
+  79:driver_code/sradc_sample.c ****             sradc_index_list[i],                                                // 对应 SRADC 模
+ 270              		.loc 1 79 9
+ 271 0084 03AA     		add	r2, sp, #12
+ 272 0086 D118     		adds	r1, r2, r3
+  84:driver_code/sradc_sample.c ****             &sradc_sample_buffer[i * SRADC_SAMPLE_PART_CHANNEL_MAX]);           // 数据缓冲区
+ 273              		.loc 1 84 36
+ 274 0088 9DF82720 		ldrb	r2, [sp, #39]	@ zero_extendqisi2
+ 275 008c 1346     		mov	r3, r2
+ 276 008e 5B00     		lsls	r3, r3, #1
+ 277 0090 1344     		add	r3, r3, r2
+  79:driver_code/sradc_sample.c ****             sradc_index_list[i],                                                // 对应 SRADC 模
+ 278              		.loc 1 79 9
+ 279 0092 5B00     		lsls	r3, r3, #1
+ 280 0094 224A     		ldr	r2, .L17+12
+ 281 0096 1344     		add	r3, r3, r2
+ 282 0098 0093     		str	r3, [sp]
+ 283 009a 0B46     		mov	r3, r1
+ 284 009c 0322     		movs	r2, #3
+ 285 009e 0021     		movs	r1, #0
+ 286 00a0 FFF7FEFF 		bl	adc_set_seq
+ 287              	.LBB4:
+  85:driver_code/sradc_sample.c ****         for(uint8_t j = 0; j < SRADC_SAMPLE_PART_CHANNEL_MAX; j ++)
+ 288              		.loc 1 85 21
+ 289 00a4 0023     		movs	r3, #0
+ 290 00a6 8DF82630 		strb	r3, [sp, #38]
+ 291              		.loc 1 85 9
+ 292 00aa 19E0     		b	.L14
+ 293              	.L15:
+  86:driver_code/sradc_sample.c ****         {
+  87:driver_code/sradc_sample.c ****             adc_set_smp_time(                                                   // 配置采样的�
+ 294              		.loc 1 87 13 discriminator 3
+ 295 00ac 9DF82730 		ldrb	r3, [sp, #39]	@ zero_extendqisi2
+ 296 00b0 1A4A     		ldr	r2, .L17+8
+ 297 00b2 52F82300 		ldr	r0, [r2, r3, lsl #2]
+  88:driver_code/sradc_sample.c ****                 sradc_index_list[i],                                            // 对应 SRADC 模
+  89:driver_code/sradc_sample.c ****                 sradc_channel_list[i * SRADC_SAMPLE_PART_CHANNEL_MAX + j],      // 对应通道
+ 298              		.loc 1 89 38 discriminator 3
+ 299 00b6 9DF82720 		ldrb	r2, [sp, #39]	@ zero_extendqisi2
+ 300 00ba 1346     		mov	r3, r2
+ 301 00bc 5B00     		lsls	r3, r3, #1
+ 302 00be 1A44     		add	r2, r2, r3
+ 303              		.loc 1 89 70 discriminator 3
+ 304 00c0 9DF82630 		ldrb	r3, [sp, #38]	@ zero_extendqisi2
+ 305 00c4 1344     		add	r3, r3, r2
+  87:driver_code/sradc_sample.c ****                 sradc_index_list[i],                                            // 对应 SRADC 模
+ 306              		.loc 1 87 13 discriminator 3
+ 307 00c6 2833     		adds	r3, r3, #40
+ 308 00c8 6B44     		add	r3, sp, r3
+ 309 00ca 13F81C3C 		ldrb	r3, [r3, #-28]	@ zero_extendqisi2
+ 310 00ce 0122     		movs	r2, #1
+ 311 00d0 1946     		mov	r1, r3
+ 312 00d2 FFF7FEFF 		bl	adc_set_smp_time
+  85:driver_code/sradc_sample.c ****         {
+ 313              		.loc 1 85 65 discriminator 3
+ 314 00d6 9DF82630 		ldrb	r3, [sp, #38]	@ zero_extendqisi2
+ 315 00da 0133     		adds	r3, r3, #1
+ 316 00dc 8DF82630 		strb	r3, [sp, #38]
+ 317              	.L14:
+  85:driver_code/sradc_sample.c ****         {
+ 318              		.loc 1 85 9 discriminator 1
+ 319 00e0 9DF82630 		ldrb	r3, [sp, #38]	@ zero_extendqisi2
+ 320 00e4 022B     		cmp	r3, #2
+ 321 00e6 E1D9     		bls	.L15
+ 322              	.LBE4:
+  90:driver_code/sradc_sample.c ****                 ADC_SMP_6P5);                                                   // 配置个较短�
+  91:driver_code/sradc_sample.c ****         }
+  92:driver_code/sradc_sample.c **** 
+  93:driver_code/sradc_sample.c ****         adc_start(sradc_index_list[i]);                                         // 启动模块
+ 323              		.loc 1 93 9 discriminator 2
+ 324 00e8 9DF82730 		ldrb	r3, [sp, #39]	@ zero_extendqisi2
+ 325 00ec 0B4A     		ldr	r2, .L17+8
+ 326 00ee 52F82330 		ldr	r3, [r2, r3, lsl #2]
+ 327 00f2 1846     		mov	r0, r3
+ 328 00f4 FFF7FEFF 		bl	adc_start
+  71:driver_code/sradc_sample.c ****     {
+ 329              		.loc 1 71 54 discriminator 2
+ 330 00f8 9DF82730 		ldrb	r3, [sp, #39]	@ zero_extendqisi2
+ 331 00fc 0133     		adds	r3, r3, #1
+ 332 00fe 8DF82730 		strb	r3, [sp, #39]
+ 333              	.L13:
+  71:driver_code/sradc_sample.c ****     {
+ 334              		.loc 1 71 5 discriminator 1
+ 335 0102 9DF82730 		ldrb	r3, [sp, #39]	@ zero_extendqisi2
+ 336 0106 022B     		cmp	r3, #2
+ 337 0108 8ED9     		bls	.L16
+ 338              	.LBE3:
+  94:driver_code/sradc_sample.c ****     }
+  95:driver_code/sradc_sample.c **** }
+ 339              		.loc 1 95 1
+ 340 010a 00BF     		nop
+ 341 010c 00BF     		nop
+ 342 010e 0BB0     		add	sp, sp, #44
+ 343              		.cfi_def_cfa_offset 4
+ 344              		@ sp needed
+ 345 0110 5DF804FB 		ldr	pc, [sp], #4
+ 346              	.L18:
+ 347              		.align	2
+ 348              	.L17:
+ 349 0114 00000000 		.word	.LC0
+ 350 0118 0C000000 		.word	.LC1
+ 351 011c 00000000 		.word	sradc_index_list
+ 352 0120 00000000 		.word	sradc_sample_buffer
+ 353              		.cfi_endproc
+ 354              	.LFE480:
+ 356              		.text
+ 357              	.Letext0:
+ 358              		.file 2 "C:/StellarStudio-7.0/SDKS/StellarESDK-1.5.0/Modules/Platform/MCU/include/sr5e1/sr5e1xx.h"
+ 359              		.file 3 "c:\\stellarstudio-7.0\\sdks\\tools-1.4.0\\toolchain\\arm\\mingw64_nt\\10.3-2021.10\\arm-n
+ 360              		.file 4 "c:\\stellarstudio-7.0\\sdks\\tools-1.4.0\\toolchain\\arm\\mingw64_nt\\10.3-2021.10\\arm-n
+ 361              		.file 5 "C:/StellarStudio-7.0/SDKS/StellarESDK-1.5.0/Modules/Platform/MCU/include/sr5e1/SR5E1_ADC.
+ 362              		.file 6 "C:/StellarStudio-7.0/SDKS/StellarESDK-1.5.0/Modules/Platform/MCU/include/sr5e1/SR5E1_DMA.
+ 363              		.file 7 "C:/StellarStudio-7.0/SDKS/StellarESDK-1.5.0/Modules/Platform/MCU/include/sr5e1/SR5E1_DMAM
+ 364              		.file 8 "C:/StellarStudio-7.0/SDKS/StellarESDK-1.5.0/Modules/Platform/MCU/include/sr5e1/SR5E1_SYSC
+ 365              		.file 9 "C:/StellarStudio-7.0/SDKS/StellarESDK-1.5.0/Modules/Drivers/System/DMA/include/dma.h"
+ 366              		.file 10 "C:/StellarStudio-7.0/SDKS/StellarESDK-1.5.0/Modules/Drivers/Analog/SARADC/include/saradc
+ 367              		.file 11 "C:/StellarStudio-7.0/SDKS/StellarESDK-1.5.0/Modules/Drivers/Analog/SARADC/include/saradc
+ 368              		.file 12 "C:/StellarStudio-7.0/SDKS/StellarESDK-1.5.0/Modules/Drivers/Analog/SARADC/include/sr5e1/
+ 369              		.file 13 "driver_code/sradc_sample.h"
+DEFINED SYMBOLS
+                            *ABS*:00000000 sradc_sample.c
+C:\Users\Lenovo\AppData\Local\Temp\ccIiNFMW.s:22     .bss.sradc_sample_flag:00000000 sradc_sample_flag
+C:\Users\Lenovo\AppData\Local\Temp\ccIiNFMW.s:23     .bss.sradc_sample_flag:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccIiNFMW.s:29     .bss.sradc_sample_buffer:00000000 sradc_sample_buffer
+C:\Users\Lenovo\AppData\Local\Temp\ccIiNFMW.s:26     .bss.sradc_sample_buffer:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccIiNFMW.s:36     .data.sradc_index_list:00000000 sradc_index_list
+C:\Users\Lenovo\AppData\Local\Temp\ccIiNFMW.s:33     .data.sradc_index_list:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccIiNFMW.s:41     .text.sradc_sample:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccIiNFMW.s:48     .text.sradc_sample:00000000 sradc_sample
+C:\Users\Lenovo\AppData\Local\Temp\ccIiNFMW.s:177    .text.sradc_sample:000000c8 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccIiNFMW.s:183    .rodata:00000000 $d
+C:\Users\Lenovo\AppData\Local\Temp\ccIiNFMW.s:192    .text.sradc_init:00000000 $t
+C:\Users\Lenovo\AppData\Local\Temp\ccIiNFMW.s:199    .text.sradc_init:00000000 sradc_init
+C:\Users\Lenovo\AppData\Local\Temp\ccIiNFMW.s:349    .text.sradc_init:00000114 $d
+                           .group:00000000 wm4.0.109dd51b3adcb2440ee3b859b449e337
+                           .group:00000000 wm4.sr5e1xx.h.22.e5c808533cc52ed19fb0830cd7d98924
+                           .group:00000000 wm4._newlib_version.h.4.bfdf54b0af045d4a71376ae00f63a22c
+                           .group:00000000 wm4.features.h.33.5bd1eea2d80518b50f7af0b5ce6750e0
+                           .group:00000000 wm4._default_types.h.15.247e5cd201eca3442cbf5404108c4935
+                           .group:00000000 wm4._intsup.h.10.48bafbb683905c4daa4565a85aeeb264
+                           .group:00000000 wm4._stdint.h.10.c24fa3af3bc1706662bb5593a907e841
+                           .group:00000000 wm4.stdint.h.23.d53047a68f4a85177f80b422d52785ed
+                           .group:00000000 wm4.cmsis_version.h.32.0f826810625204eca22a19868bdc7586
+                           .group:00000000 wm4.core_cm7.h.66.8ab2de36917d6fcae18019067fda13e0
+                           .group:00000000 wm4.cmsis_gcc.h.26.498d0ad17a45fc9ef20fdc01caf02259
+                           .group:00000000 wm4.core_cm7.h.174.43edb295ecdaadad738f48ba6011ffad
+                           .group:00000000 wm4.mpu_armv7.h.32.83326921a797fa9d6f70449916b4b839
+                           .group:00000000 wm4.cachel1_armv7.h.32.abd77761a989e008b0c60891114a33c7
+                           .group:00000000 wm4.SR5E1_ADC.h.14.21608e6aff125ba995dd767d6d8dc311
+                           .group:00000000 wm4.SR5E1_CEM.h.14.01fe5742c8f1ae35b1f3af05932f702e
+                           .group:00000000 wm4.SR5E1_CMU.h.14.2617b38b159abe38028862394531e06d
+                           .group:00000000 wm4.SR5E1_COMP.h.14.4b6fdfe4f5f7fd9bedf3a99b98bdf4cd
+                           .group:00000000 wm4.SR5E1_CORDIC.h.14.354fbf7c9eaf6963d38eaa25cf28ffe8
+                           .group:00000000 wm4.SR5E1_CRC.h.14.c64d0f7767671ddb92e9ead0a1162100
+                           .group:00000000 wm4.SR5E1_DAC.h.14.8c26a0ff04b0cfeb55306cc3f22187b8
+                           .group:00000000 wm4.SR5E1_DBGMCU.h.14.427df893d53a8044654f017ba01c25ed
+                           .group:00000000 wm4.SR5E1_DMA.h.14.a7f9a92f844b40a86965798c2e64240b
+                           .group:00000000 wm4.SR5E1_DMAMUX.h.14.471b3b4dfd4d41515f1df49493698866
+                           .group:00000000 wm4.SR5E1_EXTI.h.14.a325ea3fe89cd84894660551c33241ea
+                           .group:00000000 wm4.SR5E1_FCCU.h.14.0ebf0f0f36e079d28613ad2c80e17e23
+                           .group:00000000 wm4.SR5E1_FDCAN.h.14.ac57101fad5dbc798bfb93f34c899de7
+                           .group:00000000 wm4.SR5E1_FLASH_REG_ITF.h.14.d23d1d44923f9b20b8c8fdb51d66aefd
+                           .group:00000000 wm4.SR5E1_GPIO.h.14.1c84071e130d7c64b62470ab0e18a1f1
+                           .group:00000000 wm4.SR5E1_HRTIM.h.24.03932387d2522e6bd5c772a4edaf2f5d
+                           .group:00000000 wm4.SR5E1_HSEM.h.14.cbe70eee519f01b16452c3f8c99d8df1
+                           .group:00000000 wm4.SR5E1_I2C.h.14.350ba3e0f4fd57828457efa80135c36c
+                           .group:00000000 wm4.SR5E1_IWDG.h.14.20b7c5f05cf7ae94464c360d7af3660d
+                           .group:00000000 wm4.SR5E1_MEMU.h.15.51e0bd4a5a7da8efd2d860de95372032
+                           .group:00000000 wm4.SR5E1_NVM_CTRL.h.14.5f442617f0628d4f16258f211c614ef9
+                           .group:00000000 wm4.SR5E1_PLLDIG.h.14.bd87a8e6917eee17dae2f312c8e5fa53
+                           .group:00000000 wm4.SR5E1_PMC_DIG.h.14.6b7406ff48d7bcd1e53033a370604200
+                           .group:00000000 wm4.SR5E1_RCC.h.14.56734803c71534de286e793a53649740
+                           .group:00000000 wm4.SR5E1_RTC.h.14.47037cbc7d8175dbf2be1dc0bb955e3f
+                           .group:00000000 wm4.SR5E1_SD_ADC.h.14.552b97d0b8f3c1fd4df6d8964b2f1a80
+                           .group:00000000 wm4.SR5E1_SMPU.h.14.8ce5bb6d5d7c579cd725f492f46e9085
+                           .group:00000000 wm4.SR5E1_SPI.h.14.42d52112e540f85ade4d9135f8b87d72
+                           .group:00000000 wm4.SR5E1_SSCM.h.14.8e6a2ad0ce5fca422fc3d69939b6125b
+                           .group:00000000 wm4.SR5E1_SYSCFG.h.14.02b969490118ce4069914b5e94f7ca65
+                           .group:00000000 wm4.SR5E1_TDM.h.14.a40ed7928cad243a57fd233fccf01ad2
+                           .group:00000000 wm4.SR5E1_TIM.h.14.05b8efc5395873619642d61a4b0b5a54
+                           .group:00000000 wm4.SR5E1_UART.h.14.eec3ab82b02b3bdb3de500483675b83f
+                           .group:00000000 wm4.SR5E1_WWDG.h.14.59b45efc70e442cc6ef03702aad4ad88
+                           .group:00000000 wm4.stdbool.h.29.07dce69c3b78884144b7f7bd19483461
+                           .group:00000000 wm4.stddef.h.39.27677723d43e5b5a7afdf8d798429f1d
+                           .group:00000000 wm4.typedefs.h.36.07fe3956b4e751037cfee70edcd0b397
+                           .group:00000000 wm4.irq_numbers.h.38.df804d94366366e07bbf001164f70baa
+                           .group:00000000 wm4.regs.h.23.2ac145b4f57126d16daed5fbd86d99c6
+                           .group:00000000 wm4.gpio.h.38.4f37c988f6412e2fcf390b4a4a9849b1
+                           .group:00000000 wm4.dmamux.h.25.337aea179f6dbcc87c52aae26d38f76e
+                           .group:00000000 wm4.clock_cfg.h.24.0aed3cee9ecce947225a304181294191
+                           .group:00000000 wm4.clock.h.37.80236c5607fdd9eb9275e5111a4191c3
+                           .group:00000000 wm4.irq.h.37.78714f25754c8b09d1428599101f6cc7
+                           .group:00000000 wm4.dma.h.40.f77dd217a06ceba13a3cfdd4102a73c1
+                           .group:00000000 wm4.saradc.h.25.e5a70aef9ec4fddf35f2b7cc0c9cf1bc
+                           .group:00000000 wm4.sradc_sample.h.17.141df29cd77a075accec1783d207a9c2
+
+UNDEFINED SYMBOLS
+DRV_ADC2
+DRV_ADC3
+DRV_ADC4
+adc_start_regular
+adc_init
+adc_set_data_res
+adc_set_dma_conf
+adc_set_reg_mode
+adc_set_seq
+adc_set_smp_time
+adc_start
