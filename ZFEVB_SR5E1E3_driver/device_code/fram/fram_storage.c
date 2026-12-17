@@ -10,7 +10,7 @@
 #include "FreeRTOS.h"
 #include "semphr.h"
 
-#include "zf_device_spi_fram.h"
+#include "spi_fram.h"
 
 static SemaphoreHandle_t fram_mutex;                                        // 多任务访问互斥
 static uint8_t fram_ready;

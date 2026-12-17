@@ -2,7 +2,7 @@
  * net_stack.h
  *
  * lwIP 网络胶水层 (FreeRTOS tcpip_thread 核心线程模型)
- * 基于 t1s_protocol 统一接口实现 10BASE-T1S 网络访问 (默认 LAN8651 后端)
+ * 基于 t1s_protocol 统一接口实现 10BASE-T1S 网络访问
  * 提供 ARP/ICMP/UDP/TCP 完整协议能力 远程 CLI 与 UDP 回显基于 netconn
  */
 
@@ -27,7 +27,7 @@ void net_stack_task (void *arg);                                                
 
 /* 供 CLI 模块使用的接口 */
 const uint8_t *net_stack_ip (void);                                             // 本机 IP
-const t1s_ops_t *net_stack_t1s_ops (void);                                      // 本板选定的 T1S 后端
+const t1s_ops_t *net_stack_t1s_ops (void);                                      // 禁用或尚未就绪时返回 NULL
 void net_stack_get_stats (uint32_t *arp, uint32_t *icmp, uint32_t *udp, uint32_t *drop); // lwIP 协议计数
 
 #endif /* USER_CODE_NET_STACK_H_ */

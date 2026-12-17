@@ -4,7 +4,7 @@
  * SR5E1 CAN1 驱动模块 实现 CAN 协议层的 canp_ops_t 后端 (canp_can1_ops)
  * 接收中断回调经 FreeRTOS 静态队列缓存 canp_receive 带超时取帧
  * 同时保留旧接口 can_module_init / can_send_frame 兼容层
- * 后端选型在调用处: main / cli 等以 &canp_can1_ops 传入协议 API
+ * 由板级代码 hal_can() 选择此后端
  */
 
 #include <string.h>

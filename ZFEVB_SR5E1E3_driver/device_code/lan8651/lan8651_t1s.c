@@ -8,7 +8,7 @@
 
 #include "lan8651_t1s.h"
 
-#include "zf_device_lan8651.h"
+#include "lan8651.h"
 #include "oa_tc6_port.h"
 
 /* 接口帧长与协议层能力一致性检查 */

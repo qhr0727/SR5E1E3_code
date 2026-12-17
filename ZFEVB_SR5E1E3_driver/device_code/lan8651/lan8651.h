@@ -1,31 +1,21 @@
 /*
- * zf_device_lan8651.h
+ * lan8651.h
  *
  * LAN8651 10BASE-T1S MAC-PHY 器件驱动
- * 数据/控制事务走 Microchip 官方 libtc6 (protocol_code/oa_tc6)
- * 本驱动只负责: 板级 BSP (引脚/EXTI/SPI) + 硬件复位 + 官方初始化序列对接
- * 硬件连接 (ZFEVB-SR5E1E3):
- *   SCK  -> PG5 / SPI4_SCK      MISO -> PG6 / SPI4_MISO
- *   MOSI -> PG7 / SPI4_MOSI     CS   -> PG8 (软件片选 低有效)
- *   RST  -> PI1 (输出 低复位)   IRQ  -> PI0 / EXTI0 (低有效)
+ * 数据和控制事务由本目录下的 Microchip libtc6 处理。
+ * 网络 SPI 端点、复位和中断信号由板级驱动提供。
  */
 
-#ifndef DEVICE_CODE_LAN8651_ZF_DEVICE_LAN8651_H_
-#define DEVICE_CODE_LAN8651_ZF_DEVICE_LAN8651_H_
+#ifndef DEVICE_CODE_LAN8651_LAN8651_H_
+#define DEVICE_CODE_LAN8651_LAN8651_H_
 
 #include <stdint.h>
 
 /*------------------------------------------------------------------*/
 /* 用户配置 (板级默认值 调用处经 t1s_config_t 传入实际参数)           */
 /*------------------------------------------------------------------*/
-#define LAN8651_SPI                 (&DRV_SPI4)                             // 使用的 SPI 实例
-#define LAN8651_SPI_BAUD            SPI_BAUD_DIV4                           // SPI 内核时钟 60MHz / 4 = 15MHz
-
-#define LAN8651_CS_PIN              gpio_iopack(GPIO_PORT_G, GPIO_PIN_8)    // 软件片选
-#define LAN8651_RST_PIN             gpio_iopack(GPIO_PORT_I, GPIO_PIN_1)    // 硬件复位
-#define LAN8651_IRQ_PIN             gpio_iopack(GPIO_PORT_I, GPIO_PIN_0)    // 中断输入 EXTI0
-#define LAN8651_MISO_PIN            gpio_iopack(GPIO_PORT_G, GPIO_PIN_6)    // 运行时改复用为 SPI4_MISO
-#define LAN8651_IRQ_PRIORITY        IRQ_PRIORITY_6                          // >=4 才允许调用 FromISR API
+#define LAN8651_SPI_MAX_HZ          15000000U
+#define LAN8651_SPI_TIMEOUT_MS      20U                                     // 每次 TC6 总线事务
 
 #define LAN8651_PLCA_ENABLE         0                                       // 0=CSMA/CD 1=PLCA 必须与对端适配器模式一致
                                                                               // 实测适配器默认 Mode=CSMA/CD 故默认 0
@@ -73,4 +63,4 @@ int lan8651_write_reg   (uint8_t mms, uint16_t addr, uint32_t value);       // �
 int lan8651_set_mac     (const uint8_t mac[6]);                             // 运行时改 MAC 地址
 int lan8651_set_plca    (uint8_t enable, uint8_t node_id, uint8_t node_count); // 运行时切换 PLCA/CSMA
 
-#endif /* DEVICE_CODE_LAN8651_ZF_DEVICE_LAN8651_H_ */
+#endif /* DEVICE_CODE_LAN8651_LAN8651_H_ */

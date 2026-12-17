@@ -1,12 +1,13 @@
 /*
- * zf_device_spi_fram.c
+ * spi_fram.c
  *
  * 通用 SPI FRAM 器件驱动 (标准指令集 WREN/READ/WRITE/RDID)
  * 兼容 FM25Vxx / MB85RSxx 等主流 SPI FRAM 换器件只改头文件配置区
- * 总线操作走 SPI 协议层 (spi_protocol) 软件 CS 由本驱动管理
+ * 通过 SPI 协议层提交整条指令，底层管理片选
  */
 
-#include "zf_device_spi_fram.h"
+#include "spi_fram.h"
+#include "spi_protocol.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -17,25 +18,11 @@ static uint8_t fram_tx_buf[FRAM_HDR_LEN + FRAM_MAX_XFER];
 static uint8_t fram_rx_buf[FRAM_HDR_LEN + FRAM_MAX_XFER];
 
 //-------------------------------------------------------------------------------------------------------------------
-// 函数简介     片选与 SPI 全双工传输 软件 CS
+// 函数简介     每次传输仅使用一次片选，写使能和写数据分开提交
 //-------------------------------------------------------------------------------------------------------------------
-static void fram_cs_delay (void)
-{
-    __NOP(); __NOP(); __NOP(); __NOP();
-    __NOP(); __NOP(); __NOP(); __NOP();
-}
-
 static int fram_xfer (uint16_t len)
 {
-    gpio_clear_pin(FRAM_CS_PIN);
-    fram_cs_delay();
-
-    spi_protocol_transfer_8bit_array(FRAM_SPI, fram_tx_buf, fram_rx_buf, len);
-
-    fram_cs_delay();
-    gpio_set_pin(FRAM_CS_PIN);
-    fram_cs_delay();
-    return 0;
+    return spi_protocol_transfer(SPI_PORT_STORAGE, fram_tx_buf, fram_rx_buf, len, FRAM_SPI_TIMEOUT_MS);
 }
 
 //-------------------------------------------------------------------------------------------------------------------
@@ -149,38 +136,6 @@ uint32_t fram_capacity (void)
 }
 
 //-------------------------------------------------------------------------------------------------------------------
-// 函数简介     BSP 初始化 引脚复用 + SPI (PE5/6/7 复用为 SPI1)
-//-------------------------------------------------------------------------------------------------------------------
-static void fram_bsp_init (void)
-{
-    gpio_set_pin_mode(FRAM_CS_PIN, GPIO_MODE_MODER_OUTPUT | GPIO_MODE_OTYPER_PUSHPULL |
-                      GPIO_MODE_OSPEEDR_VERYHIGH | GPIO_MODE_PUPDR_FLOATING |
-                      GPIO_MODE_IHYSTR_CMOS | GPIO_MODE_TRIGENR_IN_DISABLED |
-                      GPIO_MODE_SAFESELR_DISABLED | GPIO_MODE_SAFEVALR_LOW);
-    gpio_set_pin(FRAM_CS_PIN);
-
-    gpio_set_pin_mode(FRAM_SCK_PIN, GPIO_MODE_MODER_ALTERNATE | GPIO_MODE_OTYPER_PUSHPULL |
-                      GPIO_MODE_OSPEEDR_VERYHIGH | GPIO_MODE_PUPDR_FLOATING |
-                      GPIO_MODE_AFR(FRAM_SPI_AF) | GPIO_MODE_IHYSTR_CMOS |
-                      GPIO_MODE_TRIGENR_IN_DISABLED | GPIO_MODE_SAFESELR_DISABLED |
-                      GPIO_MODE_SAFEVALR_LOW);
-
-    gpio_set_pin_mode(FRAM_MOSI_PIN, GPIO_MODE_MODER_ALTERNATE | GPIO_MODE_OTYPER_PUSHPULL |
-                      GPIO_MODE_OSPEEDR_VERYHIGH | GPIO_MODE_PUPDR_FLOATING |
-                      GPIO_MODE_AFR(FRAM_SPI_AF) | GPIO_MODE_IHYSTR_CMOS |
-                      GPIO_MODE_TRIGENR_IN_DISABLED | GPIO_MODE_SAFESELR_DISABLED |
-                      GPIO_MODE_SAFEVALR_LOW);
-
-    gpio_set_pin_mode(FRAM_MISO_PIN, GPIO_MODE_MODER_ALTERNATE | GPIO_MODE_OTYPER_PUSHPULL |
-                      GPIO_MODE_OSPEEDR_VERYHIGH | GPIO_MODE_PUPDR_FLOATING |
-                      GPIO_MODE_AFR(FRAM_SPI_AF) | GPIO_MODE_IHYSTR_CMOS |
-                      GPIO_MODE_TRIGENR_IN_ENABLED | GPIO_MODE_SAFESELR_DISABLED |
-                      GPIO_MODE_SAFEVALR_LOW);
-
-    spi_protocol_init(FRAM_SPI, SPI_MODE0, FRAM_SPI_BAUD);                    // Mode0 MSB 7.5MHz
-}
-
-//-------------------------------------------------------------------------------------------------------------------
 // 函数简介     FRAM 初始化 读 ID 打印 不强制校验厂商 (未接芯片时 ID 为全 FF/00)
 //-------------------------------------------------------------------------------------------------------------------
 int fram_init (void)
@@ -188,16 +143,17 @@ int fram_init (void)
     uint8_t id[FRAM_ID_LEN];
     uint32_t i;
 
-    fram_bsp_init();
-
-    if(0 == fram_read_id(id))
+    if((0 != spi_protocol_init(SPI_PORT_STORAGE, SPI_MODE0, FRAM_SPI_MAX_HZ)) ||
+       (0 != fram_read_id(id)))
     {
-        printf("[FRAM] id:");
-        for(i = 0; i < FRAM_ID_LEN; i ++)
-        {
-            printf(" %02X", id[i]);
-        }
-        printf("  capacity=%luKB\r\n", (unsigned long)(FRAM_CAPACITY / 1024U));
+        return -1;
     }
+
+    printf("[FRAM] id:");
+    for(i = 0; i < FRAM_ID_LEN; i ++)
+    {
+        printf(" %02X", id[i]);
+    }
+    printf("  capacity=%luKB\r\n", (unsigned long)(FRAM_CAPACITY / 1024U));
     return 0;
 }

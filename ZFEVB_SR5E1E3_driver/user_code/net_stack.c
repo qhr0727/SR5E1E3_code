@@ -3,7 +3,7 @@
  *
  * lwIP 网络胶水层: netif 对接 t1s_protocol + 收帧任务 + UDP 回显服务
  * 协议处理全部在 lwIP tcpip_thread 完成 本文件只做搬运与任务组织
- * T1S 后端选型在调用处 (本板 LAN8651)
+ * 设备模块提供 T1S 后端，禁用时仅轮询串口 CLI
  */
 
 #include "net_stack.h"
@@ -22,29 +22,15 @@
 #include "lwip/stats.h"
 #include "lwip/api.h"
 
-#include "zf_device_lan8651.h"                                                // 仅用于板级默认配置宏
-#include "lan8651_t1s.h"                                                      // T1S 后端选型 本板用 LAN8651
-
+#include "devices.h"
 #include "cli.h"
 #include "cli_tcp.h"
 
 /*------------------------------------------------------------------*/
-/* 本机网络参数与后端选型                                            */
+/* 本机网络参数与运行状态                                            */
 /*------------------------------------------------------------------*/
 static const uint8_t net_ip[4]  = {NET_IP_ADDR};
-static const uint8_t net_gw[4]  = {NET_GATEWAY};
-
-/* T1S 后端选型在调用处 换 MAC-PHY 只改这一行与下方板级配置 */
-static const t1s_ops_t *const net_t1s = &lan8651_t1s_ops;
-
-/* T1S 板级配置 换 MAC-PHY 后端时只需保证配置语义一致 */
-static const t1s_config_t net_t1s_cfg =
-{
-    .mac            = LAN8651_MAC_ADDR,
-    .plca_enable    = LAN8651_PLCA_ENABLE,
-    .plca_node_id   = LAN8651_PLCA_NODE_ID,
-    .plca_node_count = LAN8651_PLCA_NODE_COUNT,
-};
+static const t1s_ops_t *net_t1s;                                             // 初始化成功后才允许收发和诊断
 
 #define NET_STATUS_PERIOD_MS  30000                                           // 状态日志周期
 
@@ -80,10 +66,16 @@ static err_t netif_init_cb (struct netif *n)
     n->output    = etharp_output;
     n->linkoutput = netif_linkoutput;
     n->mtu       = 1500;
-    n->flags     = NETIF_FLAG_BROADCAST | NETIF_FLAG_ETHARP | NETIF_FLAG_LINK_UP;
+    n->flags     = NETIF_FLAG_BROADCAST | NETIF_FLAG_ETHARP;
     n->hwaddr_len = 6;
-    memcpy(n->hwaddr, net_t1s_cfg.mac, 6);
+    memcpy(n->hwaddr, devices_net_config()->mac, 6);
     return ERR_OK;
+}
+
+static void netif_link_up_cb (void *arg)
+{
+    /* 在 tcpip 线程中置位链路，lwIP 对静态 IPv4 地址自动发送免费 ARP。 */
+    netif_set_link_up((struct netif *)arg);
 }
 
 /*------------------------------------------------------------------*/
@@ -121,25 +113,44 @@ static void netif_rx_feed (void)
 //-------------------------------------------------------------------------------------------------------------------
 void net_stack_task (void *arg)
 {
+    const t1s_ops_t *ops = devices_net();
     TickType_t last_print;
     int attempt;
     t1s_link_state_t link;
     t1s_stats_t eth;
 
     (void)arg;
-    (void)net_gw;
+    if(NULL == ops)
+    {
+        printf("[NET] disabled, serial CLI only\r\ncli> ");
+        for( ; ; )
+        {
+            cli_uart_poll();
+            vTaskDelay(1);
+        }
+    }
 
     for(attempt = 1; ; attempt ++)
     {
-        if(0 == t1s_init(net_t1s, &net_t1s_cfg))
+        TickType_t retry_start;
+        if(0 == t1s_init(ops, devices_net_config()))
         {
+            net_t1s = ops;
             break;
         }
         printf("[NET] t1s init failed (attempt %d), retry in 1s\r\n", attempt);
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        retry_start = xTaskGetTickCount();
+        do
+        {
+            cli_uart_poll();
+            vTaskDelay(1);
+        } while((xTaskGetTickCount() - retry_start) < pdMS_TO_TICKS(1000));
     }
-    netif_set_link_up(&t1s_netif);
-    etharp_gratuitous(&t1s_netif);                                            // 免费 ARP 上电宣告
+    while(ERR_OK != tcpip_callback(netif_link_up_cb, &t1s_netif))
+    {
+        cli_uart_poll();
+        vTaskDelay(1);
+    }
 
     printf("[NET] ready (lwIP), ip %u.%u.%u.%u, udp echo port %u\r\n",
            net_ip[0], net_ip[1], net_ip[2], net_ip[3], (unsigned)NET_UDP_ECHO_PORT);
@@ -155,8 +166,11 @@ void net_stack_task (void *arg)
         if((xTaskGetTickCount() - last_print) >= pdMS_TO_TICKS(NET_STATUS_PERIOD_MS))
         {
             last_print = xTaskGetTickCount();
-            t1s_link_state(net_t1s, &link);
-            t1s_get_stats(net_t1s, &eth);
+            if((0 != t1s_link_state(net_t1s, &link)) || (0 != t1s_get_stats(net_t1s, &eth)))
+            {
+                printf("[NET] status unavailable\r\n");
+                continue;
+            }
             printf("[NET] link=%d plca=%d rx=%lu tx=%lu err=%lu ip_rx=%lu tcp_rx=%lu udp_rx=%lu\r\n",
                    link.link_up, link.plca_synced,
                    (unsigned long)eth.rx_frames, (unsigned long)eth.tx_frames,
@@ -229,22 +243,29 @@ void net_stack_get_stats (uint32_t *arp, uint32_t *icmp, uint32_t *udp, uint32_t
 //-------------------------------------------------------------------------------------------------------------------
 void net_stack_start (void)
 {
+    const t1s_ops_t *ops = devices_net();
     ip4_addr_t ip, mask, gw;
 
-    tcpip_init(NULL, NULL);
-
-    NET_IP4_ADDR(&ip,   NET_IP_ADDR);
-    NET_IP4_ADDR(&mask, NET_NETMASK);
-    NET_IP4_ADDR(&gw,   NET_GATEWAY);
-    netif_add(&t1s_netif, &ip, &mask, &gw, NULL, netif_init_cb, tcpip_input);
-    netif_set_default(&t1s_netif);
-    netif_set_up(&t1s_netif);                                                 // 链路状态由 net_task 初始化后置位
+    if(NULL != ops)
+    {
+        tcpip_init(NULL, NULL);
+        NET_IP4_ADDR(&ip,   NET_IP_ADDR);
+        NET_IP4_ADDR(&mask, NET_NETMASK);
+        NET_IP4_ADDR(&gw,   NET_GATEWAY);
+        netif_add(&t1s_netif, &ip, &mask, &gw, NULL, netif_init_cb, tcpip_input);
+        netif_set_default(&t1s_netif);
+        netif_set_up(&t1s_netif);                                             // 链路状态由 net_task 初始化后置位
+    }
 
     if(pdPASS != xTaskCreate(net_stack_task, "net_task", NET_STACK_TASK_STACK,
                              NULL, NET_STACK_TASK_PRIO, NULL))
     {
         printf("[NET] create net task failed\r\n");
         for( ; ; ) {}
+    }
+    if(NULL == ops)
+    {
+        return;
     }
     if(pdPASS != xTaskCreate(udp_echo_task, "udp_echo", 768, NULL, 2, NULL))
     {

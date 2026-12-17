@@ -1,127 +1,57 @@
 /*
- * zf_device_lan8651.c
+ * lan8651.c
  *
  * LAN8651 10BASE-T1S MAC-PHY 器件驱动
  * TC6 事务/帧拆块重组/官方默认配置(含 AN1760 校准)全部由 libtc6 承担
- * 本文件只做: 板级 BSP + 硬件复位 + 初始化对接 + 诊断寄存器访问
+ * 通过网络端点完成硬件复位、事件通知、初始化和诊断寄存器访问。
  */
 
-#include "zf_device_lan8651.h"
+#include "lan8651.h"
 
-#include <string.h>
 #include <stdio.h>
 
-#include <config.h>
-#include <gpio.h>
-#include <exti.h>
-#include <osal.h>
-
+#include "hal_board.h"
 #include "spi_protocol.h"
 #include "oa_tc6_port.h"
 
 //-------------------------------------------------------------------------------------------------------------------
-// 函数简介     EXTI0 中断回调 IRQ 低有效 通知协议层泵服务
+// 函数简介     向 libtc6 提供同步全双工传输，一次调用对应一次片选
 //-------------------------------------------------------------------------------------------------------------------
-static void lan8651_irq_callback (void)
-{
-    oa_tc6_irq_notify();
-}
-
-//-------------------------------------------------------------------------------------------------------------------
-// 函数简介     SPI 总线操作注入 libtc6 软件 CS + 阻塞全双工
-//-------------------------------------------------------------------------------------------------------------------
-static void tc6_cs_delay (void)
-{
-    __NOP(); __NOP(); __NOP(); __NOP();
-    __NOP(); __NOP(); __NOP(); __NOP();
-}
-
 static int lan8651_spi_xfer (uint8_t *tx, uint8_t *rx, uint16_t len)
 {
-    gpio_clear_pin(LAN8651_CS_PIN);
-    tc6_cs_delay();
-
-    spi_protocol_transfer_8bit_array(LAN8651_SPI, tx, rx, len);
-
-    tc6_cs_delay();
-    gpio_set_pin(LAN8651_CS_PIN);
-    tc6_cs_delay();
-    return 0;
-}
-
-static void lan8651_delay_ms (uint32_t ms)
-{
-    osal_delay_millisec(ms);
-}
-
-static bool lan8651_irq_level (void)
-{
-    return gpio_read_pin(LAN8651_IRQ_PIN) != 0U;
+    return spi_protocol_transfer(SPI_PORT_NETWORK, tx, rx, len, LAN8651_SPI_TIMEOUT_MS);
 }
 
 static const oa_tc6_spi_ops_t lan8651_spi_ops =
 {
     .spi_xfer = lan8651_spi_xfer,
-    .delay_ms = lan8651_delay_ms,
-    .irq_level = lan8651_irq_level,
+    .delay_ms = hal_delay_ms,
+    .irq_level = hal_net_irq_level,
 };
-
-//-------------------------------------------------------------------------------------------------------------------
-// 函数简介     BSP 初始化 引脚复用 / EXTI / SPI  (PG6 原为 LCD_RST 这里改 SPI4_MISO)
-//-------------------------------------------------------------------------------------------------------------------
-static void lan8651_bsp_init (void)
-{
-    gpio_set_pin_mode(LAN8651_CS_PIN,  GPIO_MODE_MODER_OUTPUT | GPIO_MODE_OTYPER_PUSHPULL |
-                      GPIO_MODE_OSPEEDR_VERYHIGH | GPIO_MODE_PUPDR_FLOATING |
-                      GPIO_MODE_IHYSTR_CMOS | GPIO_MODE_TRIGENR_IN_DISABLED |
-                      GPIO_MODE_SAFESELR_DISABLED | GPIO_MODE_SAFEVALR_LOW);
-    gpio_set_pin(LAN8651_CS_PIN);
-
-    gpio_set_pin_mode(LAN8651_RST_PIN, GPIO_MODE_MODER_OUTPUT | GPIO_MODE_OTYPER_PUSHPULL |
-                      GPIO_MODE_OSPEEDR_VERYHIGH | GPIO_MODE_PUPDR_FLOATING |
-                      GPIO_MODE_IHYSTR_CMOS | GPIO_MODE_TRIGENR_IN_DISABLED |
-                      GPIO_MODE_SAFESELR_DISABLED | GPIO_MODE_SAFEVALR_LOW);
-    gpio_set_pin(LAN8651_RST_PIN);
-
-    gpio_set_pin_mode(LAN8651_MISO_PIN, GPIO_MODE_MODER_ALTERNATE | GPIO_MODE_OTYPER_PUSHPULL |
-                      GPIO_MODE_OSPEEDR_VERYHIGH | GPIO_MODE_PUPDR_FLOATING |
-                      GPIO_MODE_AFR(5U) | GPIO_MODE_IHYSTR_CMOS |
-                      GPIO_MODE_TRIGENR_IN_ENABLED | GPIO_MODE_SAFESELR_DISABLED |
-                      GPIO_MODE_SAFEVALR_LOW);
-
-    gpio_set_pin_mode(LAN8651_IRQ_PIN, GPIO_MODE_MODER_INPUT | GPIO_MODE_PUPDR_PULLUP |
-                      GPIO_MODE_IHYSTR_CMOS | GPIO_MODE_TRIGENR_IN_ENABLED |
-                      GPIO_MODE_SAFESELR_DISABLED | GPIO_MODE_SAFEVALR_LOW);
-
-    exti_set_line(EXTI_LINE_0, EXTI_MODE_INTERRUPT, EXTI_TRIGGER_FALLING);      // IRQ 低有效 下降沿
-    exti_set_port(EXTI_LINE_0, GPIO_PORT_I);
-    exti_set_irq(EXTI_LINE_0, LAN8651_IRQ_PRIORITY, lan8651_irq_callback);
-
-    spi_protocol_init(LAN8651_SPI, SPI_MODE0, LAN8651_SPI_BAUD);                // Mode0 MSB 15MHz
-}
 
 //-------------------------------------------------------------------------------------------------------------------
 // 函数简介     LAN8651 初始化 硬件复位 + libtc6 官方序列(软复位/ID/校准/MAC/PLCA/收发)
 // 返回参数     0 成功 -1 失败
-// 备注信息     需在任务上下文调用 内部使用 osal 延时
+// 备注信息     需在任务上下文调用
 //-------------------------------------------------------------------------------------------------------------------
 int lan8651_init (const uint8_t mac[6], uint8_t plca_enable, uint8_t node_id, uint8_t node_count)
 {
     uint32_t devid = 0;
     int attempt;
 
-    lan8651_bsp_init();
-
-    /* 硬件复位 */
-    gpio_clear_pin(LAN8651_RST_PIN);
-    osal_delay_millisec(10);
-    gpio_set_pin(LAN8651_RST_PIN);
-    osal_delay_millisec(100);
-
-    if(0 != oa_tc6_port_init(&lan8651_spi_ops))
+    /* 先建好中断信号量再使能 IRQ，回调只通知任务。 */
+    if((NULL == mac) ||
+       (0 != spi_protocol_init(SPI_PORT_NETWORK, SPI_MODE0, LAN8651_SPI_MAX_HZ)) ||
+       (0 != oa_tc6_port_init(&lan8651_spi_ops)) ||
+       (0 != hal_net_io_init(oa_tc6_irq_notify)))
     {
         return -1;
     }
+
+    hal_net_reset(true);
+    hal_delay_ms(10U);
+    hal_net_reset(false);
+    hal_delay_ms(100U);
 
     /* 官方初始化同步完成 失败重试 (软复位后芯片就绪需要时间) */
     for(attempt = 1; attempt <= 5; attempt ++)
@@ -131,7 +61,7 @@ int lan8651_init (const uint8_t mac[6], uint8_t plca_enable, uint8_t node_id, ui
             break;
         }
         printf("[LAN8651] libtc6 init failed (attempt %d)\r\n", attempt);
-        osal_delay_millisec(100);
+        hal_delay_ms(100U);
     }
     if(attempt > 5)
     {
@@ -235,7 +165,7 @@ int lan8651_set_plca (uint8_t enable, uint8_t node_id, uint8_t node_count)
         return -1;
     }
     oa_tc6_service();
-    osal_delay_millisec(5);
+    hal_delay_ms(5U);
     oa_tc6_service();
     return 0;
 }

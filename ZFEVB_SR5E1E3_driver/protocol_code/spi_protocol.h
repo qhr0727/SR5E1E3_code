@@ -1,54 +1,32 @@
-/*
- * spi_protocol.h
- *
- * SPI 总线协议层 (纯协议接口 不含任何器件实现)
- * 提供 SPI 初始化/全双工传输/读/写的统一接口 以 SPI 实例为操作对象
- * SPI 器件 (FRAM / MAC-PHY / 编码器等) 在本协议层之上做二次封装
- * 实现基于 SR5E1 SDK spi 驱动 阻塞式传输
- */
-
+/* SPI 同步事务。端口表示板上连接位置，控制器、引脚和时钟由平台映射。 */
 #ifndef PROTOCOL_CODE_SPI_PROTOCOL_H_
 #define PROTOCOL_CODE_SPI_PROTOCOL_H_
 
-#include <config.h>
+#include <stdint.h>
 
-#include <gpio.h>
-#include <spi.h>
-#include <spi_private.h>
-
-#include "zf_common_typedef.h"
+typedef enum
+{
+    SPI_PORT_STORAGE,
+    SPI_PORT_NETWORK,
+    SPI_PORT_COUNT
+} spi_port_t;
 
 typedef enum
 {
     SPI_MODE0,
     SPI_MODE1,
     SPI_MODE2,
-    SPI_MODE3,
-}spi_mode_enum;
+    SPI_MODE3
+} spi_protocol_mode_t;
 
-typedef enum
-{
-    SPI_BAUD_DIV2,
-    SPI_BAUD_DIV4,
-    SPI_BAUD_DIV8,
-    SPI_BAUD_DIV16,
-    SPI_BAUD_DIV32,
-    SPI_BAUD_DIV64,
-    SPI_BAUD_DIV128,
-    SPI_BAUD_DIV256,
-}spi_baud_div_enum;
+/* MSB 先行，选取不高于 max_hz 的可用频率。所有接口成功返回 0，失败返回 -1。 */
+int spi_protocol_init (spi_port_t port, spi_protocol_mode_t mode, uint32_t max_hz);
 
-/*------------------------------------------------------------------*/
-/* 协议 API 片选由器件层自行管理 (软件 CS 或硬件 NSS)                 */
-/*------------------------------------------------------------------*/
-void spi_protocol_init             (spi_driver_t *spi_index, spi_mode_enum mode, spi_baud_div_enum baud_div);
-
-void spi_protocol_read_8bit_array  (spi_driver_t *spi_index, uint8 *buffer, uint32 len);
-void spi_protocol_write_8bit_array (spi_driver_t *spi_index, uint8 *buffer, uint32 len);
-void spi_protocol_transfer_8bit_array (spi_driver_t *spi_index, uint8 *tx_buffer, uint8 *rx_buffer, uint32 len);
-
-void spi_protocol_read_16bit_array (spi_driver_t *spi_index, uint16 *buffer, uint32 len);
-void spi_protocol_write_16bit_array (spi_driver_t *spi_index, uint16 *buffer, uint32 len);
-void spi_protocol_transfer_16bit_array (spi_driver_t *spi_index, uint16 *tx_buffer, uint16 *rx_buffer, uint32 len);
+/* 每次调用对应一次完整片选。len 为字节数或 16 位字数，timeout_ms 为整次事务超时。
+ * tx 为空时发送零，rx 为空时丢弃接收数据。调用方须串行访问同一总线。 */
+int spi_protocol_transfer (spi_port_t port, const uint8_t *tx, uint8_t *rx,
+                           uint32_t len, uint32_t timeout_ms);
+int spi_protocol_transfer16 (spi_port_t port, const uint16_t *tx, uint16_t *rx,
+                             uint32_t len, uint32_t timeout_ms);
 
 #endif /* PROTOCOL_CODE_SPI_PROTOCOL_H_ */

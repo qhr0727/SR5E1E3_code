@@ -73,7 +73,7 @@ void cli_tcp_out (const char *text, void *ctx)
 }
 
 /*------------------------------------------------------------------*/
-/* telnet IAC 协商过滤 命令与子协商直接丢弃 (服务端不参与协商)        */
+/* Telnet IAC 过滤。保留 EC 退格命令，跳过协商及子协商内容。           */
 /*------------------------------------------------------------------*/
 static uint8_t cli_iac_state;                                                 // 0 正常 1 IAC 2 选项 3 子协商 4 子协商内 IAC
 
@@ -82,6 +82,12 @@ static void cli_tcp_input_byte (uint8_t c)
     switch(cli_iac_state)
     {
         case 1:                                                               // IAC 后
+            if(c == 247)                                                      // IAC EC (Erase Character)
+            {
+                cli_iac_state = 0;
+                c = '\b';
+                break;
+            }
             if((c >= 251) && (c <= 254))                                      // WILL/WONT/DO/DONT 后跟选项字节
             {
                 cli_iac_state = 2;
@@ -141,6 +147,14 @@ static void cli_tcp_input_byte (uint8_t c)
         cli_tcp_flush();
         return;
     }
+    if((c == '\b') || (c == 0x7F))                                           // BS / DEL，显示由客户端本地回显
+    {
+        if(cli_line_len > 0)
+        {
+            cli_line_len --;
+        }
+        return;
+    }
     if((c >= 0x20) && (cli_line_len < (CLI_TCP_LINE_MAX - 1)))
     {
         cli_line[cli_line_len ++] = (char)c;
@@ -166,7 +180,7 @@ static void cli_tcp_session (struct netconn *conn)
     cli_iac_state = 0;
     netconn_set_recvtimeout(conn, 100);                                       // 周期检查 close 请求
 
-    cli_tcp_out("\r\nSR5E1E3 RTOS CLI (type help)\r\n" CLI_TCP_PROMPT, NULL);
+    cli_tcp_out("\r\nFreeRTOS CLI (type help)\r\n" CLI_TCP_PROMPT, NULL);
     cli_tcp_flush();
 
     for( ; ; )

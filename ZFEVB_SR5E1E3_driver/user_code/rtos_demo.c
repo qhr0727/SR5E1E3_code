@@ -3,14 +3,15 @@
  *
  * FreeRTOS 基础并发演示
  * 任务 1  红色 RGB 灯 500ms 周期闪烁
- * 任务 2  调试串口 1000ms 周期打印心跳与系统节拍
+ * 任务 2  调试串口 5000ms 周期打印心跳与系统节拍
  * 两个任务周期不同 可直观验证抢占式调度与延时阻塞
  */
 
 #include "rtos_demo.h"
 
-#include "driver_headfile.h"
+#include <stdio.h>
 
+#include "hal_board.h"
 #include "net_stack.h"
 
 #define LOG_PERIOD_MS   5000                                                    // 心跳日志周期 原 1s 降为 5s
@@ -30,7 +31,7 @@ static void rtos_led_task (void *arg)
 
     for( ; ; )
     {
-        system_rgb_control(SYSTEM_LED_RED, brightness);                         // 亮度 100 最亮 0 熄灭
+        hal_led_set(HAL_LED_RED, brightness);                                  // 亮度 100 最亮 0 熄灭
         brightness = (100 == brightness) ? (0) : (100);
         vTaskDelayUntil(&last_wake_time, pdMS_TO_TICKS(500U));                  // 阻塞 500ms 期间 CPU 交给其他任务
     }
@@ -41,7 +42,7 @@ static void rtos_led_task (void *arg)
 // 参数说明     *arg            任务参数 未使用
 // 返回参数     void            无返回值
 // 使用示例     由 rtos_demo_start 创建
-// 备注信息     osal_get_tick 在 FreeRTOS 下即系统节拍计数 1ms 加 1
+// 备注信息     板级时钟返回毫秒数
 //-------------------------------------------------------------------------------------------------------------------
 static void rtos_log_task (void *arg)
 {
@@ -50,7 +51,7 @@ static void rtos_log_task (void *arg)
 
     for( ; ; )
     {
-        printf("[RTOS] log task alive, tick = %lu\r\n", (unsigned long)osal_get_tick());
+        printf("[RTOS] log task alive, tick = %lu\r\n", (unsigned long)hal_time_ms());
         vTaskDelayUntil(&last_wake_time, pdMS_TO_TICKS(LOG_PERIOD_MS));         // 阻塞 5s
     }
 }

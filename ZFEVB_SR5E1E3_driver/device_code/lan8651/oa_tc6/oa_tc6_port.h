@@ -1,7 +1,7 @@
 /*
  * oa_tc6_port.h
  *
- * libtc6 (Microchip oa-tc6-lib) 协议层胶水 纯协议侧 不含器件代码
+ * LAN8651 的 Microchip libtc6 适配，含器件寄存器初始化和收发同步
  * SPI 总线操作由器件驱动经 oa_tc6_spi_ops_t 注入 (MCU 无关)
  * 并发模型: 单互斥锁保护 TC6_Service 泵与入队 锁不跨长阻塞持有
  * 注意: TC6_CB_OnExtendedStatus 由 libtc6 的 tc6-regs.c 实现 此处不定义
@@ -46,6 +46,6 @@ int    oa_tc6_read_reg   (uint32_t addr, uint32_t *value);                  // �
 int    oa_tc6_write_reg  (uint32_t addr, uint32_t value);                   // 同步寄存器写
 
 void   oa_tc6_get_stats  (uint32_t *tx_frames, uint32_t *rx_frames, uint32_t *rx_errors);
-void   oa_tc6_irq_notify (void);                                            // EXTI 中断回调内调用 释放 IRQ 信号量
+void   oa_tc6_irq_notify (void);                                            // 中断回调内调用 释放 IRQ 信号量
 
 #endif /* PROTOCOL_CODE_OA_TC6_OA_TC6_PORT_H_ */

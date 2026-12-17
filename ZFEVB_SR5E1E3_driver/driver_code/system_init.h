@@ -8,6 +8,8 @@
 #ifndef DRIVER_CODE_SYSTEM_INIT_H_
 #define DRIVER_CODE_SYSTEM_INIT_H_
 
+#include <tim.h>                                                                // RGB 灯 PWM 使用 TIM3
+
 typedef enum
 {
     SYSTEM_LED_RED      = 1,

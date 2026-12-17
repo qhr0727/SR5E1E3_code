@@ -1,0 +1,63 @@
+# ZFEVB-SR5E1E3 平台构建配置。SDK、启动、链接、FreeRTOS 移植和板级引脚由本文件接入。
+SDKID := StellarESDK-1.5.0
+
+# 可在 make 命令行指定本机的 SDK 路径。
+STELLAR_E_SDK_RELATIVE_PATH ?= C:/StellarStudio-7.0/SDKS/$(SDKID)
+TEST_ROOT_DIR := $(STELLAR_E_SDK_RELATIVE_PATH)
+PROJECT_COMMON_DIR := $(STELLAR_E_SDK_RELATIVE_PATH)/Projects/SDKTests/CommonBuild
+CONFIG_BOARD := Config
+
+include $(PROJECT_COMMON_DIR)/make/test_defs.mk
+
+################################################################################
+# Project builds
+################################################################################
+BUILD_OS_OSAL                  := 1
+BUILD_OS_FREERTOS              := 1
+
+BUILD_DRIVERS_GPIO             := 1
+BUILD_DRIVERS_EXTI             := 1
+BUILD_DRIVERS_SARADC           := 1
+BUILD_DRIVERS_CORDIC           := 1
+
+BUILD_DRIVERS_DMA              := 1
+BUILD_DRIVERS_UART             := 1
+BUILD_DRIVERS_SPI              := 1
+BUILD_DRIVERS_CAN              := 1
+
+BUILD_DRIVERS_TIM              := 1
+BUILD_DRIVERS_HRTIM            := 1
+BUILD_DRIVERS_TIM_TS           := 1
+
+APP_NAME := $(PROJECTNAME)
+TARGET_BUILD_DIR := $(TARGET_BUILD_DIR)$(BUILD_VARIANT)
+
+PLATFORM_SRCS := driver_code/board.c driver_code/system_boot.c \
+	driver_code/debug_uart.c \
+	driver_code/hrtim_pwm.c \
+	driver_code/sradc_sample.c \
+	driver_code/timts_pit.c \
+	driver_code/system_init.c \
+	driver_code/spi_config.c \
+	driver_code/can_config.c \
+	driver_code/motor_exti_config.c
+
+C_SRCS += $(PLATFORM_SRCS) $(PORTABLE_SRCS)
+C_INCS += src-gen src-gen/sr5e1 driver_code protocol_code
+# SDK FreeRTOS.h 优先引用自身目录下的默认配置，预包含项目配置覆盖其默认值。
+C_OPTS += -include driver_code/FreeRTOSConfig.h
+LIBS = -lm
+
+include $(STELLAR_E_SDK_BUILD_SYSTEM_DIR)/StellarESDK.mk
+
+# SDK 默认将头文件目录开放给所有目标。按层限制可见范围，避免重新引入跨层依赖。
+RTOS_INCS := $(filter $(STELLAR_E_SDK_ROOT_DIR)/$(OS_FREERTOS_PATH)/%,$(C_INCS))
+$(TARGET_BUILD_DIR)/protocol_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(RTOS_INCS)
+$(TARGET_BUILD_DIR)/device_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(DEVICE_INCS) $(RTOS_INCS)
+$(TARGET_BUILD_DIR)/device_code/devices.o: private C_DEFS += $(PORTABLE_DEFS)
+$(TARGET_BUILD_DIR)/src/%.o $(TARGET_BUILD_DIR)/user_code/%.o: private C_INCS := $(PROTOCOL_INCS) device_code user_code $(RTOS_INCS)
+
+# 修改本地编译选项后强制重新构建项目文件，避免沿用旧对象。
+$(addprefix $(TARGET_BUILD_DIR)/,$(PLATFORM_SRCS:.c=.o) $(PORTABLE_SRCS:.c=.o)): Makefile $(PLATFORM_MK) protocol_code/protocol.mk device_code/devices.mk
+
+all: default-all

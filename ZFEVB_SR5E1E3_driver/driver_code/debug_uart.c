@@ -7,8 +7,6 @@
 
 #include "debug_uart.h"
 
-#include "zf_common_fifo.h"
-
 static  uint8           debug_uart_buffer[DEBUG_UART_BUFFER_SIZE];
 
 //-------------------------------------------------------------------------------------------------------------------

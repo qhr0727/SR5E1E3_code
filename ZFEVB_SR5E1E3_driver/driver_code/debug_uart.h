@@ -24,7 +24,7 @@
 #include <uart.h>
 #include <uart_private.h>
 
-#include "zf_common_typedef.h"
+#include "common_typedef.h"
 
 #define DEBUG_UART_INDEX            ( &DRV_UART3 )
 #define DEBUG_UART_BAUDRATE         ( UART_BAUDRATE_460800 )

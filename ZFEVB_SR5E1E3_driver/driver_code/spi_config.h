@@ -1,14 +1,29 @@
 /*
  * spi_config.h
  *
- * 旧 SPI 接口兼容层 实际实现已迁移到 protocol_code/spi_protocol (SPI 协议层)
- * 新代码请直接使用 spi_protocol_* 接口
+ * 仅供原有 SR5E1 代码使用。旧接口由调用者控制片选，不返回传输状态。
+ * 新代码通过 spi_protocol.h 使用带超时和片选的完整事务。
  */
 
 #ifndef DRIVER_CODE_SPI_CONFIG_H_
 #define DRIVER_CODE_SPI_CONFIG_H_
 
+#include <spi.h>
+#include "common_typedef.h"
 #include "spi_protocol.h"
+
+typedef spi_protocol_mode_t spi_mode_enum;
+typedef enum
+{
+    SPI_BAUD_DIV2,
+    SPI_BAUD_DIV4,
+    SPI_BAUD_DIV8,
+    SPI_BAUD_DIV16,
+    SPI_BAUD_DIV32,
+    SPI_BAUD_DIV64,
+    SPI_BAUD_DIV128,
+    SPI_BAUD_DIV256
+} spi_baud_div_enum;
 
 void spi_read_8bit_array (spi_driver_t *spi_index, uint8 *buffer, uint32 len);
 void spi_write_8bit_array (spi_driver_t *spi_index, uint8 *buffer, uint32 len);

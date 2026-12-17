@@ -2,7 +2,7 @@
  * can_config.h
  *
  * SR5E1 CAN1 驱动模块 提供 CAN 协议层后端 canp_can1_ops 与旧接口兼容层
- * 新代码请用 protocol_code/can_protocol.h 协议 API + &canp_can1_ops
+ * 应用通过 hal_can() 取得已选定的逻辑 CAN 通道
  */
 
 #ifndef DRIVER_CODE_CAN_CONFIG_H_
