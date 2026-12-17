@@ -1,10 +1,21 @@
-# 工程分层与移植
+# 构建、移植与验收
+
+[工程首页](README.md) · [驱动与引脚](driver_code/README.md) · [协议与接口](protocol_code/README.md) · [外设与选型](device_code/README.md) · [任务与 CLI](user_code/README.md)
 
 应用通过 `devices.h` 使用器件，通过 `protocol_code` 中的公共接口使用 SPI、CAN 和板级服务。外设驱动实现具体芯片的指令与时序。平台实现负责控制器、片选、引脚复用、中断、调试串口、时钟和复位。
 
 ## 在原板上构建
 
-在 StellarStudio 7.0 的构建环境中运行下列命令。默认 SDK 为 StellarESDK 1.5.0。普通 PowerShell 也可以直接运行下面的测试脚本，它会临时添加工具链路径。
+在 StellarStudio 7.0 的构建环境中，可直接从工程根目录执行表中的命令。默认 SDK 为 StellarESDK 1.5.0。使用普通 PowerShell 时，先将 SDK 工具加入当前会话的搜索路径。下面的示例对应本工程使用的 Windows 工具包。
+
+```powershell
+$tools = 'C:/StellarStudio-7.0/SDKS/TOOLS-1.4.0'
+$env:PATH = "$tools/HostTools/CoreUtils/bin;$tools/Toolchain/ARM/MINGW64_NT/10.3-2021.10/bin;$env:PATH"
+make.exe --version
+arm-none-eabi-gcc.exe --version
+```
+
+安装在其他目录时，按实际位置调整 `$tools`，并在构建时传入 SDK 目录，例如 `make STELLAR_E_SDK_RELATIVE_PATH=D:/StellarStudio-7.0/SDKS/StellarESDK-1.5.0 all`。切换 SDK、编译器或生成配置后，在 IDE 中清理旧产物再重新构建。
 
 | 构建命令 | 网卡 | 存储 | 默认 Debug 产物目录 |
 | --- | --- | --- | --- |
@@ -43,15 +54,24 @@
 
 当前 SDK 的 `spi_dev_get_clock()` 对 SPI1、SPI4 返回 PCLK2，即 150 MHz。原先固定四分频和八分频对应 37.5 MHz 和 18.75 MHz。新驱动在可用的二次幂分频中选择满足上限的最快一档。目标上限沿用原注释中的预期速率，配置位于 `lan8651.h`、`spi_fram.h`，单次事务超时均为 20 ms。实际频率、器件允许的时钟及网络吞吐量需结合对应型号手册和实板测量确认。
 
-## 回归测试
+## 构建检查
 
-从工程根目录在 PowerShell 运行。
+修改分层接口或构建清单后，按上表顺序构建四种组合。检查各自的 ELF 和链接映射文件，避免将其他组合遗留的目标文件误认为本次链接内容。以下命令在已配置工具链的 PowerShell 中执行。
 
 ```powershell
-.\tests\check_layers.ps1
+$root = 'build/sr5e1/Config/core1'
+foreach ($variant in 'Debug','Debug-net1-storage1','Debug-net0-storage1','Debug-net0-storage0') {
+    Write-Output $variant
+    arm-none-eabi-nm.exe --defined-only "$root/$variant/fireware.elf" |
+        Select-String ' (cli_execute|canp_can1_ops|lan8651_t1s_ops|TC6_Init|fram_storage_init)$'
+}
 ```
 
-脚本先用 [模拟板](tests/mock_board.c) 和独立的 FreeRTOS 配置链接 Cortex-M4 目标，随后编译四种 SR5E1E3 组合，检查链接符号和编译器生成的依赖文件。可通过 `-Studio` 指定 StellarStudio 安装目录。仅检查已构建的文件时加 `-InspectOnly`。模拟板使用 SDK 附带的通用 FreeRTOS 内核及 ARM_CM4F 移植，不使用 SR5E1 驱动、启动文件或寄存器头。**禁止烧录 build/mock 下的 ELF**，该目标只用于链接检查。
+四种组合都应含 `cli_execute` 和 `canp_can1_ops`。仅网卡启用时应出现 `lan8651_t1s_ops`、`TC6_Init`，仅存储启用时应出现 `fram_storage_init`。此检查针对当前 Debug 配置，开启链接时优化后符号可能被内联或改名。
+
+检查各层编译依赖时，在对应目录的 `fireware.map` 中找 `LOAD` 条目，再查看相应目标旁的 `.d` 文件。驱动应独立于具体器件和应用头。协议层不应包含器件头或寄存器头。应用经 `device_code/devices.h` 使用器件服务。平台统一预包含的 `driver_code/FreeRTOSConfig.h` 适用于所有编译单元。
+
+## 实板验收
 
 实板验收建议按以下顺序进行。
 

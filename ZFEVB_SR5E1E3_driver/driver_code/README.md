@@ -1,0 +1,86 @@
+# ZFEVB-SR5E1E3 驱动层
+
+[工程首页](../README.md) · [构建与移植指南](../PORTING.md)
+
+本目录负责把逻辑端口和板级服务映射到 SR5E1E3 的控制器、引脚和中断。
+换接线先查 [board_pins.h](board_pins.h) 和生成的 [Config.h](../src-gen/Config.h)，换 MCU 从 [platform.mk](platform.mk) 入手。
+
+## 接口与实现
+
+| 上层使用的接口 | 本层实现 | 主要职责 |
+| --- | --- | --- |
+| [hal_board.h](../protocol_code/hal_board.h) | [board.c](board.c) | 板级初始化、LED、控制台、时间、复位、网络辅助引脚和 CAN 后端选择 |
+| [spi_port.h](../protocol_code/spi_port.h) | [spi_config.c](spi_config.c) | 实现 `spi_port_ops`，选择分频、切换帧宽、管理片选和超时恢复 |
+| [can_protocol.h](../protocol_code/can_protocol.h) | [can_config.c](can_config.c) | 实现 `canp_can1_ops`，转换 CAN 帧、设置过滤器、处理中断和队列 |
+| 标准输出和控制台输入 | [debug_uart.c](debug_uart.c) | 通过 `_write` 重定向输出，接收中断填充 128 字节缓冲区 |
+| 启动与调度 | [system_boot.c](system_boot.c)、[FreeRTOSConfig.h](FreeRTOSConfig.h) | 暖复位处理、系统节拍、堆和中断优先级配置 |
+
+[driver_headfile.h](driver_headfile.h) 仅供平台内部使用。器件代码通过 [spi_protocol.h](../protocol_code/spi_protocol.h) 发起事务。
+SDK 私有头、外设实例指针和寄存器访问都留在本层。
+
+## 从复位到任务运行
+
+1. SDK 启动代码调用 `__early_init()`。它尝试将系统时钟切回 IRCOSC，确认切换成功后关闭 PLL0 和 PLL1，供后续时钟初始化重新配置。
+2. [main.c](../src/main.c) 调用 `hal_board_init()`。平台先调用 `osal_sys_unlock()`，经 `test_env_init()` 初始化时钟、GPIO、板级默认引脚、IRQ 和 OSAL，再启动 UART3 和 TIM3 的 RGB PWM。
+3. `canp_init(hal_can(), CANP_DEFAULT_BITRATE)` 启动 CAN1。失败时打印启动告警，继续执行 [devices_init()](../device_code/devices.c)。只有 `WITH_FRAM=1` 时才在此阶段初始化存储端口。
+4. [rtos_demo_start()](../user_code/rtos_demo.c) 创建任务并启动调度器。启用网卡时，[网络任务](../user_code/net_stack.c) 调用 `t1s_init()`，由器件驱动初始化网络 SPI、复位和中断。网卡关闭时仍轮询串口 CLI。
+
+存储初始化早于调度器启动。此时系统节拍可能不前进，SPI 单次硬件等待还设有轮询次数上限。
+需要 `hal_delay_ms()` 的操作应在调度器启动后执行。
+
+## 当前板级资源
+
+| 用途 | 控制器 | 引脚和方向 | 默认配置 |
+| --- | --- | --- | --- |
+| 调试串口 | UART3 | PE9 接收，PE10 发送 | 460800，8N1，IRQ 优先级 1 |
+| 三色灯 | TIM3 通道 1 至 3 | PG14 红，PG15 绿，PH0 蓝 | 亮度 0 至 100，启动时全灭 |
+| CAN | CAN1 | PA4 接收，PA5 发送 | 经典 CAN，1 Mbit/s，IRQ 优先级 4 |
+| 网络端口 | SPI4，AF5 | PG5 SCK，PG6 MISO，PG7 MOSI，PG8 CS | 默认启用，低电平片选 |
+| 网络辅助信号 | GPIO，EXTI0 | PI1 复位输出，PI0 中断输入 | 低电平复位，下降沿中断，优先级 6 |
+| 存储端口 | SPI1，AF5 | PE7 SCK，PE6 MISO，PE5 MOSI，PE8 CS | 默认关闭，低电平片选 |
+
+**注意上电和运行时的引脚复用。** [Config.gpio](../Config.gpio) 生成的初始配置将 PG6 用作 LCD 复位、PG8 用作编码器片选、PI0 和 PI1 用作电机指示灯、PE8 用作软件 I²C 数据线。
+端口初始化会改写相应引脚。接入新板时要确认上电到端口初始化之间的电平，也要排查旧功能与新器件是否在电气上共用这些管脚。
+
+## 已编译但默认启动流程未调用的模块
+
+| 功能 | 初始化入口 | 启用前检查 |
+| --- | --- | --- |
+| 电机 PWM | [hrtimer_init()](hrtim_pwm.c) | HRTIM1 输出、死区和保护状态。初始化会使能 PWM 输出 |
+| 模拟采样 | [sradc_init()](sradc_sample.c) | ADC2、ADC3、ADC4 的采样通道与 DMA 资源 |
+| 周期中断 | [timts_pit_ms_init()](timts_pit.c) | TIM_TS 时钟、周期参数和回调 |
+| 电机保护输入 | [motor_exti_init()](motor_exti_config.c) | PI3、PI5 上升沿和保护回调。默认回调为空 |
+| 硬件三角函数 | [system_cordic_default_init()](system_init.c) | CORDIC 模式、角度和定点数范围 |
+
+平台构建选项决定可链接的 SDK 模块。启用上述功能时，还需安排初始化顺序和资源分配。
+若应用要跨平台使用这些能力，先在协议层定义独立于 MCU 的接口，再由本层接入。
+
+## 调整资源
+
+1. **调整引脚或控制器。** 网络和存储修改 [board_pins.h](board_pins.h)，核对端口号、复用号及 EXTI 线路。串口实例和速率见 [debug_uart.h](debug_uart.h)。切换 CAN 控制器需同步更新 [can_config.c](can_config.c) 及 `hal_can()` 的选择。
+2. **检查生成配置。** 通过 StellarStudio 更新 [Config.gpio](../Config.gpio) 或 [时钟配置](../clock_cfg.Sr5e1_clk)，重新生成并核对 [引脚](../src-gen/Config.h) 和 [时钟树](../src-gen/sr5e1/clock.h)。手工修改生成文件可能在下次生成时丢失。
+3. **核对中断优先级。** 当前 FreeRTOS 配置允许数值为 4 至 15 的中断使用相应的 `FromISR` 接口。UART3 的优先级为 1，HRTIM1 配置为 3，两者的回调中均应避免调用内核 API。
+4. **验证实际速率。** SPI 驱动读取控制器输入时钟，选择同时满足器件和控制器上限的最快二次幂分频。当前 SPI1 和 SPI4 使用 PCLK2。推算频率见 [移植指南](../PORTING.md)，改动后用逻辑分析仪核对。
+
+### 运行约束
+
+- 两个 SPI 端口各占一个控制器。若共用控制器，需在板级实现整笔事务互斥，并在拉低片选前应用当前器件的模式和分频。
+- SPI 采用阻塞轮询。事务失败后会释放片选并复位相应控制器。旧 [spi_config.h](spi_config.h) 接口仍由调用者控制片选，无法返回传输状态。
+- CAN 默认接收标准帧和扩展帧。静态队列深度为 16 帧，队满时丢弃新帧。追加过滤条件时需同时检查已有的全通过滤器，重启控制器会短暂中断收发。
+- 当前系统节拍为 1 ms，FreeRTOS 堆为 48 KiB。更换内核移植或调整频率后，复核超时换算、任务栈和堆余量。
+
+## 更换 MCU
+
+1. 以 [platform.mk](platform.mk) 为参考，接入目标 SDK、启动文件、链接脚本、时钟、引脚和 FreeRTOS 移植。新平台可通过 `make PLATFORM_MK=path/to/platform.mk all` 选用。
+2. 保留根 [Makefile](../Makefile) 提供的上层源码、头文件路径和器件选择宏。沿用分层头文件搜索范围，避免上层依赖厂商 SDK。
+3. 按本页接口表实现板级服务、SPI 和 CAN。先打通启动、串口和节拍，再逐项接入总线。根据目标芯片的复位域重新设计启动钩子和复位请求。
+4. 核对链接映射文件中的中断向量、任务栈、堆和静态缓冲区。确认内存布局符合目标芯片的 RAM 和 Flash 容量。
+
+## 验收
+
+按[构建与移植指南](../PORTING.md)依次构建网卡与存储的四种组合。检查驱动层生成的 `.d` 文件，确认没有引入器件或应用头文件。用目标板对应的固件完成以下检查。
+
+- 冷启动后确认串口日志、红灯亮度变化和 `ver` 输出。在允许重启的测试环境验证暖复位后仍能进入 CLI。
+- 用 CAN 对端验证标准帧收发与 `can rx 100` 无帧超时。连续接收时关注队列溢出。
+- 测量 SPI 时钟、片选建立与保持时间，验证超时后片选恢复高电平，下一笔事务可正常完成。
+- 网卡启用时观察复位和中断波形，检查 `net` 计数及实际吞吐量。存储启用时在专用测试区验证跨块读写。

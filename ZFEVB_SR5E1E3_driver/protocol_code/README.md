@@ -1,0 +1,75 @@
+# 协议层与公共硬件接口
+
+[工程首页](../README.md) · [驱动实现](../driver_code/README.md) · [器件接入](../device_code/README.md) · [网络应用](../user_code/README.md) · [移植指南](../PORTING.md)
+
+本目录定义跨平台的数据类型、函数调用约定和后端接口，另包含 lwIP 及其 FreeRTOS 移植。读取接口时先确认**谁提供实现、何时选择实现**。SPI、CAN 和 T1S 的选择方式不同。
+
+| 能力 | 上层使用 | 实现与选择 |
+| --- | --- | --- |
+| 板级服务 | [hal_board.h](hal_board.h) | 平台在 [board.c](../driver_code/board.c) 中实现同名函数，链接时确定 |
+| SPI | [spi_protocol.h](spi_protocol.h) | [spi_port.h](spi_port.h) 声明唯一的 `spi_port_ops`，平台提供定义，调用方传入逻辑端点 |
+| CAN | [can_protocol.h](can_protocol.h) | 调用方经 `hal_can()` 获得 `canp_ops_t`，本板返回 [CAN1 操作表](../driver_code/can_config.c) |
+| 10BASE-T1S | [t1s_protocol.h](t1s_protocol.h) | [devices_net()](../device_code/devices.c) 提供 `t1s_ops_t`，器件实现网络帧和链路操作 |
+| IPv4 / TCP / UDP | [lwIP 2.2.0](lwip/LICENSE-NOTE.md) | [net_stack.c](../user_code/net_stack.c) 将 lwIP 的网络接口连接到 T1S 后端 |
+
+## SPI 事务
+
+[spi_protocol.c](spi_protocol.c) 校验端点、模式、频率、缓冲区、长度、超时和操作表，再调用平台后端。端点表示一组固定接线，当前支持 `SPI_PORT_NETWORK` 和 `SPI_PORT_STORAGE`。选择控制器和引脚见 [board_pins.h](../driver_code/board_pins.h)。
+
+| 调用 | 约定 |
+| --- | --- |
+| `spi_protocol_init(port, mode, max_hz)` | Mode 0 至 3，MSB 先行。上层传频率上限，平台找不到合法分频时返回 -1 |
+| `spi_protocol_transfer(port, tx, rx, len, timeout_ms)` | 每帧 8 位，长度按字节计 |
+| `spi_protocol_transfer16(port, tx, rx, len, timeout_ms)` | 每帧 16 位，长度按 16 位字计，使用对齐的 `uint16_t` 缓冲 |
+
+每次调用是一次同步事务，成功返回 0，失败返回 -1。长度和超时均需大于零。只读时传入空发送指针，控制器发送零产生时钟。只写时传入空接收指针，控制器丢弃返回值。两个指针不能同时为空。
+
+**按片选划分事务。** 例如 FRAM 的写使能和写数据分两次调用。写数据时，操作码、地址和数据必须放在同一次传输里。读寄存器时也应把命令和占位字节放在同一缓冲区，从接收缓冲区的有效偏移取值。实际组帧见 [spi_fram.c](../device_code/fram/spi_fram.c)。
+
+调用者负责串行化共享资源。现有存储互斥锁覆盖整次读写，TC6 有独立的互斥锁。两把锁无法保护同一个 SPI 控制器，若两端点共用控制器，应在板级后端统一仲裁。
+
+## CAN 帧
+
+[can_protocol.c](can_protocol.c) 负责函数分发。操作表或相应回调为空时返回 -1，后端负责校验帧并操作控制器。应用在 [main.c](../src/main.c) 中初始化，运行中通过同一逻辑通道收发。
+
+```c
+#include "hal_board.h"
+
+int send_status(uint8_t status)
+{
+    canp_frame_t frame = { .id = 0x123U, .dlc = 1U, .data = { status } };
+    return canp_transmit(hal_can(), &frame);
+}
+```
+
+- `ide` 区分标准帧和扩展帧。`dlc` 在公共接口中表示数据字节数。默认使用经典 CAN，长度为 0 至 8。结构体预留 64 字节用于 CAN FD。
+- `canp_receive()` 从队列取帧，超时单位为毫秒。当前后端传 0 立即返回，-1 可表示无帧、超时或队列未初始化。不要在 ISR 中等待接收。
+- 本板的 BRS 由控制器整体配置决定。启用 FD 前需核对控制器和对端支持、SDK 的 DLC 编码、过滤器及重启期间的收发间断。现有 CLI 只发送经典标准帧。
+
+## T1S 和 lwIP 的边界
+
+[t1s_protocol.c](t1s_protocol.c) 负责分发网卡命令，MAC-PHY 的具体初始化和寄存器访问由 [LAN8651 适配器](../device_code/lan8651/lan8651_t1s.c) 及其器件驱动完成。其他网卡可以使用不同的总线或芯片库，复用相同的帧接口。
+
+| 操作 | 后端需要满足的约定 |
+| --- | --- |
+| `init` | 读取 MAC 和 PLCA 配置，在任务上下文完成复位与启动，成功后才允许收发 |
+| `transmit` | 接收连续以太网帧，不含 FCS。调用方返回后会复用缓冲区，异步实现需先复制数据 |
+| `wait_event` / `receive` | 先等待事件，再循环取帧直到队列为空。接收缓冲至少为 `T1S_MAX_FRAME_SIZE`，当前为 1536 字节。`len` 是返回值，调用方不传缓冲区容量 |
+| `link_state` / `get_stats` | 分别提供 PHY 链路、PLCA 同步状态，以及收发帧数和接收错误计数 |
+| `set_plca` | 在运行时切换 PLCA 或 CSMA/CD。设备专属寄存器诊断由外设层提供 |
+
+当前网络接口 MTU 为 1500 字节。发送路径将 lwIP 的 `pbuf` 链复制成连续帧。接收路径把器件帧复制到 `pbuf`，再交给 `tcpip_input()`。限长检查涉及网卡、T1S 和 lwIP 三处，改变 MTU 时需要一起核对。
+
+## lwIP 配置和移植
+
+- [lwipopts.h](lwip/port/lwipopts.h) 选用 `NO_SYS=0`、IPv4、静态 IP 和 netconn API。应用服务运行在独立任务中，涉及协议栈内部状态的操作由 TCP/IP 线程处理，例如通过 `tcpip_callback()` 设置链路。
+- [sys_arch.c](lwip/port/sys_arch.c) 将信号量、邮箱、互斥锁、线程和时间映射到 FreeRTOS。这里已经提供 `sys_msleep()`，[protocol.mk](protocol.mk) 因此省略 lwIP 的 `core/sys.c`。移植时检查节拍到毫秒的换算，尤其是小于一个节拍的等待。
+- 动态内存使用 FreeRTOS 堆，MEMP 和接收包池占用静态 RAM。当前接收池有 8 个 1536 字节缓冲。排查丢包时同时检查 `net` 的计数和 `free` 的堆余量，空闲堆充足也可能耗尽接收池。
+- 启用 DHCP、DNS 等功能时，要同步核对功能宏、[编译源文件清单](protocol.mk) 和应用初始化流程。一般配置变更集中在 `lwip/port`，保留 `lwip/src` 的第三方源码便于后续升级。
+
+## 扩展与验证
+
+1. **沿用已有端点。** 新型号使用相同接线和总线语义时，在外设层完成命令封装。原板接线变化时只调整平台映射。
+2. **添加独立 SPI 端点。** 在 `spi_port_t` 的 `SPI_PORT_COUNT` 之前添加枚举，在 [spi_config.c](../driver_code/spi_config.c) 的 `wiring` 中补齐映射并核对时钟和片选。所有目标平台都需处理新增端点，缺少资源的后端应返回失败。
+3. **新增协议或操作。** 在本目录定义数据类型、返回值、缓冲区所有权、超时单位和调用上下文。把新实现加入 `PROTOCOL_SRCS`，硬件实现留在平台层。扩展操作表时，一并处理缺失回调的情况。
+4. **核对隔离。** 检查协议目标的 `.d` 文件。允许平台预包含的 FreeRTOS 配置及内核头，协议源码应能脱离芯片私有头、具体器件和应用头进行编译。再按[移植指南](../PORTING.md)验证启用和禁用组合。
