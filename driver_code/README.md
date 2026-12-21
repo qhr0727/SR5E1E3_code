@@ -12,7 +12,9 @@
 | [hal_board.h](../protocol_code/hal_board.h) | [board.c](board.c) | 板级初始化、LED、控制台、时间、复位、网络辅助引脚和 CAN 后端选择 |
 | [spi_port.h](../protocol_code/spi_port.h) | [spi_config.c](spi_config.c) | 实现 `spi_port_ops`，选择分频、切换帧宽、管理片选和超时恢复 |
 | [can_protocol.h](../protocol_code/can_protocol.h) | [can_config.c](can_config.c) | 实现 `canp_can1_ops`，转换 CAN 帧、设置过滤器、处理中断和队列 |
-| 标准输出和控制台输入 | [debug_uart.c](debug_uart.c) | 通过 `_write` 重定向输出，接收中断填充 128 字节缓冲区 |
+| [uart_protocol.h](../protocol_code/uart_protocol.h) | [uart_config.c](uart_config.c) | 实现控制台端口：SDK 缓冲接收环 + 临界区排空计数，轮询发送，`_write`/`_sbrk` 重定向，保留 `debug_uart_*` 兼容层 |
+| [flash_storage.h](../protocol_code/flash_storage.h) | [flash_config.c](flash_config.c) | 实现 Data Flash 服务：解锁、页合并暂存编程、块擦除、递归事务锁 |
+| 标准输出和控制台输入 | [uart_config.c](uart_config.c) | 通过 `_write` 重定向输出，接收中断填充 256 字节环形缓冲 |
 | 启动与调度 | [system_boot.c](system_boot.c)、[FreeRTOSConfig.h](FreeRTOSConfig.h) | 暖复位处理、系统节拍、堆和中断优先级配置 |
 
 [driver_headfile.h](driver_headfile.h) 仅供平台内部使用。器件代码通过 [spi_protocol.h](../protocol_code/spi_protocol.h) 发起事务。
@@ -21,8 +23,8 @@ SDK 私有头、外设实例指针和寄存器访问都留在本层。
 ## 从复位到任务运行
 
 1. SDK 启动代码调用 `__early_init()`。它尝试将系统时钟切回 IRCOSC，确认切换成功后关闭 PLL0 和 PLL1，供后续时钟初始化重新配置。
-2. [main.c](../src/main.c) 调用 `hal_board_init()`。平台先调用 `osal_sys_unlock()`，经 `test_env_init()` 初始化时钟、GPIO、板级默认引脚、IRQ 和 OSAL，再启动 UART3 和 TIM3 的 RGB PWM。
-3. `canp_init(hal_can(), CANP_DEFAULT_BITRATE)` 启动 CAN1。失败时打印启动告警，继续执行 [devices_init()](../device_code/devices.c)。只有 `WITH_FRAM=1` 时才在此阶段初始化存储端口。
+2. [main.c](../src/main.c) 调用 `hal_board_init()`。平台先调用 `osal_sys_unlock()`，经 `test_env_init()` 初始化时钟、GPIO、板级默认引脚、IRQ 和 OSAL，再经 `uart_protocol_init()` 启动 UART3 和 TIM3 的 RGB PWM。
+3. `canp_init(hal_can(), CANP_DEFAULT_BITRATE)` 启动 CAN1，`flash_storage_init()` 初始化并解锁 Data Flash。失败时打印启动告警，继续执行 [devices_init()](../device_code/devices.c)。只有 `WITH_FRAM=1` 或 `WITH_FLASH=1` 时才在此阶段初始化对应存储后端。
 4. [rtos_demo_start()](../user_code/rtos_demo.c) 创建任务并启动调度器。启用网卡时，[网络任务](../user_code/net_stack.c) 调用 `t1s_init()`，由器件驱动初始化网络 SPI、复位和中断。网卡关闭时仍轮询串口 CLI。
 
 存储初始化早于调度器启动。此时系统节拍可能不前进，SPI 单次硬件等待还设有轮询次数上限。
@@ -32,7 +34,8 @@ SDK 私有头、外设实例指针和寄存器访问都留在本层。
 
 | 用途 | 控制器 | 引脚和方向 | 默认配置 |
 | --- | --- | --- | --- |
-| 调试串口 | UART3 | PE9 接收，PE10 发送 | 460800，8N1，IRQ 优先级 1 |
+| 调试串口 | UART3 | PE9 接收，PE10 发送 | 460800，8N1，IRQ 优先级 4 |
+| 数据存储 | 片内 Data Flash | 0x08F00000，64KB | 4×16KB 块，16 字节编程页，启动时解锁 |
 | 三色灯 | TIM3 通道 1 至 3 | PG14 红，PG15 绿，PH0 蓝 | 亮度 0 至 100，启动时全灭 |
 | CAN | CAN1 | PA4 接收，PA5 发送 | 经典 CAN，1 Mbit/s，IRQ 优先级 4 |
 | 网络端口 | SPI4，AF5 | PG5 SCK，PG6 MISO，PG7 MOSI，PG8 CS | 默认启用，低电平片选 |
@@ -57,9 +60,9 @@ SDK 私有头、外设实例指针和寄存器访问都留在本层。
 
 ## 调整资源
 
-1. **调整引脚或控制器。** 网络和存储修改 [board_pins.h](board_pins.h)，核对端口号、复用号及 EXTI 线路。串口实例和速率见 [debug_uart.h](debug_uart.h)。切换 CAN 控制器需同步更新 [can_config.c](can_config.c) 及 `hal_can()` 的选择。
+1. **调整引脚或控制器。** 网络和存储修改 [board_pins.h](board_pins.h)，核对端口号、复用号及 EXTI 线路。串口实例和速率见 [uart_config.c](uart_config.c)。切换 CAN 控制器需同步更新 [can_config.c](can_config.c) 及 `hal_can()` 的选择。
 2. **检查生成配置。** 通过 StellarStudio 更新 [Config.gpio](../Config.gpio) 或 [时钟配置](../clock_cfg.Sr5e1_clk)，重新生成并核对 [引脚](../src-gen/Config.h) 和 [时钟树](../src-gen/sr5e1/clock.h)。手工修改生成文件可能在下次生成时丢失。
-3. **核对中断优先级。** 当前 FreeRTOS 配置允许数值为 4 至 15 的中断使用相应的 `FromISR` 接口。UART3 的优先级为 1，HRTIM1 配置为 3，两者的回调中均应避免调用内核 API。
+3. **核对中断优先级。** 当前 FreeRTOS 配置允许数值为 4 至 15 的中断使用相应的 `FromISR` 接口。UART3 的优先级为 4（任务侧临界区可屏蔽，保护接收环的排空与指针推进），HRTIM1 配置为 3，其回调中应避免调用内核 API。
 4. **验证实际速率。** SPI 驱动读取控制器输入时钟，选择同时满足器件和控制器上限的最快二次幂分频。当前 SPI1 和 SPI4 使用 PCLK2。推算频率见 [移植指南](../PORTING.md)，改动后用逻辑分析仪核对。
 
 ### 运行约束
@@ -67,6 +70,8 @@ SDK 私有头、外设实例指针和寄存器访问都留在本层。
 - 两个 SPI 端口各占一个控制器。若共用控制器，需在板级实现整笔事务互斥，并在拉低片选前应用当前器件的模式和分频。
 - SPI 采用阻塞轮询。事务失败后会释放片选并复位相应控制器。旧 [spi_config.h](spi_config.h) 接口仍由调用者控制片选，无法返回传输状态。
 - CAN 默认接收标准帧和扩展帧。静态队列深度为 16 帧，队满时丢弃新帧。追加过滤条件时需同时检查已有的全通过滤器，重启控制器会短暂中断收发。
+- UART 接收用 SDK INT_BUFF_SYNC 连续环形缓冲（SDK 中断末尾无条件写回 CR1，回调内重挂载会被覆盖，故不用逐字节回调方案）。读取在临界区内按环指针计算实际字节数，不调用 `uart_read`（其返回值恒为请求长度）。环满丢最旧字节。
+- Data Flash 操作为 SSD 同步忙等，持递归事务锁期间其他任务可运行但同类调用被阻塞；擦除 16KB 块耗时较长，禁止 ISR 调用。写入目标页须已擦除，页合并要求范围外字节为 0xFF。
 - 当前系统节拍为 1 ms，FreeRTOS 堆为 48 KiB。更换内核移植或调整频率后，复核超时换算、任务栈和堆余量。
 
 ## 更换 MCU

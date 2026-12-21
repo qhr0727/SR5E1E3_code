@@ -1,17 +1,17 @@
 # ZFEVB-SR5E1E3 板级驱动与应用
 
-本工程在 SR5E1E3 上运行 FreeRTOS，提供经典 CAN、10BASE-T1S 以太网、可选 SPI FRAM、串口与 TCP 命令行。默认启用 LAN8651 网卡，关闭 FRAM。没有接网卡时，可用 `make WITH_LAN8651=0 all` 构建仅使用串口 CLI 的版本。
+本工程在 SR5E1E3 上运行 FreeRTOS，提供经典 CAN、10BASE-T1S 以太网、可选 SPI FRAM 或片内 Data Flash 存储、串口与 TCP 命令行。默认启用 LAN8651 网卡，关闭 FRAM 和 Flash 存储后端。没有接网卡时，可用 `make WITH_LAN8651=0 all` 构建仅使用串口 CLI 的版本。
 
 [驱动与引脚](driver_code/README.md) · [协议与接口](protocol_code/README.md) · [外设与选型](device_code/README.md) · [任务与 CLI](user_code/README.md) · [构建与移植](PORTING.md)
 
 ## 快速上手
 
-1. 在 StellarStudio 7.0 中导入本目录的工程。默认使用 StellarESDK 1.5.0 和 GNU Arm Embedded 10.3。SDK 安装路径及 PowerShell 命令见 [PORTING.md](PORTING.md)。
+1. 工程随附构建所需的 StellarESDK 1.5.0 子集。命令行构建仍需环境提供 GNU Arm Embedded 10.3、GNU Make 和 SDK 构建脚本所需的 GNU 命令行工具。PowerShell 配置见 [PORTING.md](PORTING.md)。
 2. 在配好工具链的工程根目录执行 `make all`。默认固件位于 `build/sr5e1/Config/core1/Debug/`，文件名为 `fireware.elf`、`fireware.hex` 和 `fireware.bin`。更换外设组合时，调试器要选用对应目录下的 ELF。
 3. 将匹配板卡的固件下载到目标板。打开 UART3，设置 **460800、8N1**，关闭终端本地回显。上电后红灯每 500 ms 切换一次，串口每 5 s 打印心跳。输入 `ver`、`uptime`、`help` 检查设备与 CLI。
 4. 测试网络时，通过兼容的 10BASE-T1S 接口接入同一网段，主机可设为 `192.168.1.10/24`。先从串口执行 `net` 和 `plca`，再测试 `ping 192.168.1.100`、UDP 5000 回显和 TCP 23 远程 CLI。
 
-> TCP CLI 使用明文单连接，当前没有身份认证，支持复位和存储写入命令。请在受控的调试网络使用。
+> TCP CLI 使用明文单连接，当前没有身份认证，支持复位和存储写入命令。`flash w/e` 等 Data Flash 破坏性命令仅限本地串口。请在受控的调试网络使用。
 
 ## 架构与目录
 
@@ -20,8 +20,8 @@
 | 目录 | 职责 | 首先阅读 |
 | --- | --- | --- |
 | [driver_code](driver_code/README.md) | SR5E1E3 SDK、板级服务、控制器、IRQ、启动钩子与 FreeRTOS 平台配置 | [board.c](driver_code/board.c)、[board_pins.h](driver_code/board_pins.h) |
-| [protocol_code](protocol_code/README.md) | 平台无关的 HAL 声明、SPI 事务、CAN 帧、T1S 帧和 lwIP | [hal_board.h](protocol_code/hal_board.h)、[spi_port.h](protocol_code/spi_port.h) |
-| [device_code](device_code/README.md) | 选择器件、实现 SPI FRAM 和 LAN8651、封装存储服务与网卡后端 | [devices.h](device_code/devices.h)、[devices.c](device_code/devices.c) |
+| [protocol_code](protocol_code/README.md) | 平台无关的 HAL 声明、SPI 事务、CAN 帧、T1S 帧、UART 字节流、Data Flash 存储和 lwIP | [hal_board.h](protocol_code/hal_board.h)、[uart_protocol.h](protocol_code/uart_protocol.h)、[flash_storage.h](protocol_code/flash_storage.h) |
+| [device_code](device_code/README.md) | 选择器件、实现 SPI FRAM 和 LAN8651、封装存储服务与网卡后端（含内部 Flash 后端） | [devices.h](device_code/devices.h)、[devices.c](device_code/devices.c) |
 | [user_code](user_code/README.md) | 任务管理、lwIP 网络接口、UDP 回显、串口和远程 CLI | [rtos_demo.c](user_code/rtos_demo.c)、[net_stack.c](user_code/net_stack.c) |
 | [src](src/main.c) | 固件入口，按依赖顺序组织初始化 | [main.c](src/main.c) |
 | [src-gen](src-gen/Config.h) | 板级引脚和时钟生成结果 | [Config.gpio](Config.gpio)、[clock_cfg.Sr5e1_clk](clock_cfg.Sr5e1_clk) |
@@ -37,20 +37,26 @@ flowchart TD
     APP["应用任务和 CLI"] --> DEV["devices.h 器件服务"]
     APP --> CAN["can_protocol + hal_can"]
     APP --> HAL["hal_board 板级服务"]
+    APP --> UART["uart_protocol"]
+    APP --> FLASH["flash_storage"]
     APP --> NET["net_stack + lwIP"]
     NET -->|"获取网卡后端"| DEV
     NET --> T1S["t1s_protocol"]
     T1S -->|"t1s_ops_t"| LAN["LAN8651 + libtc6"]
     DEV -->|"存储读写"| FRAM["fram_storage + spi_fram"]
+    DEV -->|"WITH_FLASH=1"| FB["flash_backend 读-改-擦-写"]
+    FB --> FLASH
     LAN --> SPI["spi_protocol"]
     FRAM --> SPI
     LAN -->|"复位、IRQ、时间"| HAL
     SPI -->|"spi_port_ops"| BSP["driver_code + SR5E1E3 SDK"]
     CAN -->|"canp_ops_t"| BSP
+    UART -->|"uart_config"| BSP
+    FLASH -->|"flash_config"| BSP
     HAL --> BSP
 ```
 
-后端选择分三处。SPI 在链接时由平台提供 `spi_port_ops`，CAN 由 `hal_can()` 选择控制器，T1S 由 `devices_net()` 选择 MAC-PHY。切换芯片时，调用者继续使用原有的接口和数据结构。
+后端选择分几处。SPI 在链接时由平台提供 `spi_port_ops`，CAN 由 `hal_can()` 选择控制器，T1S 由 `devices_net()` 选择 MAC-PHY，存储由 `WITH_FRAM`/`WITH_FLASH` 开关二选一。UART 与 Data Flash 服务同 `hal_board` 模式，接口在协议层声明、平台直接实现。切换芯片时，调用者继续使用原有的接口和数据结构。
 
 ### 初始化顺序
 
@@ -58,7 +64,7 @@ flowchart TD
 | --- | --- | --- |
 | 启动代码 | [__early_init](driver_code/system_boot.c) | 处理暖复位后的时钟切换，为重新配置 PLL 做准备 |
 | 进入 `main` | [hal_board_init](driver_code/board.c) | 初始化时钟、GPIO、中断、系统服务、调试串口和 RGB PWM |
-| 调度器启动前 | [main](src/main.c)、[devices_init](device_code/devices.c) | 初始化逻辑 CAN 通道及已启用的存储。失败会打印告警，其他功能继续启动 |
+| 调度器启动前 | [main](src/main.c)、[devices_init](device_code/devices.c) | 初始化逻辑 CAN 通道、Data Flash 服务及已启用的存储后端。失败会打印告警，其他功能继续启动 |
 | 创建任务 | [rtos_demo_start](user_code/rtos_demo.c)、[net_stack_start](user_code/net_stack.c) | 创建 LED、日志和网络任务。选中网卡时还初始化 lwIP，创建 UDP 与 TCP 服务 |
 | 调度器运行后 | [net_stack_task](user_code/net_stack.c) | 完成网卡复位和初始化，通知 lwIP 启用链路，处理收帧和串口输入 |
 
@@ -68,7 +74,9 @@ flowchart TD
 
 | 需求 | 修改入口 | 重点核对 |
 | --- | --- | --- |
-| 打开或移除网卡、FRAM | [devices.mk](device_code/devices.mk) | `WITH_LAN8651`、`WITH_FRAM`、构建产物目录 |
+| 打开或移除网卡、FRAM、Flash 存储 | [devices.mk](device_code/devices.mk) | `WITH_LAN8651`、`WITH_FRAM`、`WITH_FLASH`（存储二选一）、构建产物目录 |
+| 换串口实例或波特率 | [uart_config.c](driver_code/uart_config.c)、[uart_protocol.h](protocol_code/uart_protocol.h) | 控制台端口映射、标准波特率表、接收环大小 |
+| 调整 Data Flash 服务 | [flash_config.c](driver_code/flash_config.c)、[flash_storage.h](protocol_code/flash_storage.h) | 数据区基址与块布局、编程页对齐、事务锁 |
 | 换 SPI 引脚、片选或网络中断脚 | [board_pins.h](driver_code/board_pins.h)、[Config.gpio](Config.gpio) | 上电电平、复用号、EXTI 端口和旧功能占用 |
 | 调整 SPI 速率 | [lan8651.h](device_code/lan8651/lan8651.h)、[spi_fram.h](device_code/fram/spi_fram.h) | 器件给出频率上限，驱动按时钟树选择分频，实测 SCK |
 | 改 CAN 波特率或过滤器 | [main.c](src/main.c)、[can_config.c](driver_code/can_config.c) | 初始化参数、原有全通过滤器、对端速率 |

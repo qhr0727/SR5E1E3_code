@@ -8,12 +8,13 @@
 ## 选择器件
 
 在工程根目录执行 `make WITH_FRAM=1 all` 可同时启用 LAN8651 和 FRAM。
-仅测试存储时使用 `make WITH_LAN8651=0 WITH_FRAM=1 all`。两个开关只接受 `0` 或 `1`。
+仅测试存储时使用 `make WITH_LAN8651=0 WITH_FRAM=1 all`。内部 Flash 存储用 `make WITH_FLASH=1 all`。开关只接受 `0` 或 `1`，**`WITH_FRAM` 与 `WITH_FLASH` 互斥**（存储后端二选一，同时为 1 时构建报错）。
 
 | 开关 | 默认值 | 关闭后的行为 |
 | --- | --- | --- |
 | `WITH_LAN8651` | 1 | 省略 LAN8651 和 libtc6 源码，网络任务只轮询串口 CLI |
 | `WITH_FRAM` | 0 | 省略 FRAM 源码和初始化，容量返回 0，读写返回 -1 |
+| `WITH_FLASH` | 0 | 省略 Flash 后端源码和初始化；Data Flash 原始服务（`flash_storage_*`）始终可用 |
 
 [devices.mk](devices.mk) 按开关组装源码、头文件目录和宏定义。当前平台只向 [devices.c](devices.c) 的编译单元传入器件选择宏。
 应用可通过接口返回值判断服务是否可用。切换组合后，调试器需要加载对应目录的 ELF，路径见[构建与移植](../PORTING.md)。
@@ -29,7 +30,7 @@
 | `devices_net_config()` | 返回静态只读配置，禁用时仍有有效指针，内容全零 |
 | `devices_plca_diag()` | 读回 CTRL0、CTRL1、STS，三个输出指针均需有效，失败返回 -1 |
 | `devices_storage_capacity()` | 返回字节数，未启用或初始化失败时返回 0 |
-| `devices_storage_read()`、`devices_storage_write()` | 按字节地址和长度同步访问，成功返回 0，失败返回 -1 |
+| `devices_storage_read()`、`devices_storage_write()` | 按字节地址和长度同步访问，成功返回 0，失败返回 -1。后端为 FRAM 或内部 Flash（构建开关二选一） |
 
 `devices_net()` 返回有效指针只表示已选中后端。运行时诊断先取 `net_stack_t1s_ops()`，网卡初始化成功后该接口才返回有效指针。
 
@@ -81,11 +82,20 @@
 [CLI](../user_code/cli.c) 当前最多解析 8 个参数，扣除命令、子命令和地址，一次最多写 5 字节。
 用一次超过 256 字节的 `devices_storage_write()` 和对应读操作验证自动分块。
 
+## 内部 Flash 后端
+
+`WITH_FLASH=1` 时 [flash_backend.c](flash/flash_backend.c) 接管 `devices_storage_*`，基于 [flash_storage.h](../protocol_code/flash_storage.h) 服务自动管理擦除，应用侧按字节地址读写，语义与 FRAM 一致。**定位为低频配置/状态存储**，不适合高频记录类写入。
+
+- 写入按受影响的 16KB 块做读-改-擦-写：静态 16KB 块缓冲（4 字节对齐，仅该开关启用时占用 .bss）→ 读整块 → 修改目标区间 → 擦除 → 整块回写并校验。
+- 事务锁由 flash 服务提供（递归），`flash_storage_acquire/release` 覆盖整个序列；原始 `flash_storage_*` 调用（含 CLI `flash` 命令）与后端事务被同一把锁串行化，不会插入 RMW 中间造成损坏。后端不自建互斥锁。
+- **掉电风险窗口**：擦除后回写前掉电会丢失整块数据；写放大为每次写入至少擦写一个 16KB 块。对一致性有要求的业务需自行处理校验和恢复。
+- Data Flash 原始服务在所有构建中可用（启动时解锁 4 个数据块），串口 `flash r/w/e` 可验证原始语义；`flash w/e` 仅限本地串口，TCP 前端拒绝。写入须先 `flash e <块>` 擦除。
+
 ## 换型号或接入新外设
 
 1. 确认硬件资源。现有 SPI 端点和辅助信号满足要求时，沿用[协议层接口](../protocol_code/README.md)。增加独立片选、总线或 IRQ 时，同步扩展公共接口和板级映射。
 2. 在本目录新增器件子目录，放置芯片操作和私有配置。更换网卡时实现 [t1s_ops_t](../protocol_code/t1s_protocol.h)，缺少对应诊断寄存器时让 `devices_plca_diag()` 返回 -1。
 3. 更换存储时核对地址宽度、写使能、页边界和忙等待要求。兼容现有指令的 FRAM 可先调整配置，其他器件需实现对应的读写时序。
-4. 在 `devices.mk` 中按开关更新 `DEVICE_SRCS`、`DEVICE_INCS` 和 `DEVICE_DEFS`。新增开关时一并更新 `BUILD_VARIANT`，让各组合使用独立的中间文件目录。
+4. 在 `devices.mk` 中按开关更新 `DEVICE_SRCS`、`DEVICE_INCS` 和 `DEVICE_DEFS`。新增开关时一并更新 `BUILD_VARIANT`（当前为 `-net…-storage…-flash…` 三字段），让各组合使用独立的中间文件目录。
 5. 在 `devices.c` 选择后端，保留禁用时的返回约定。新增服务时在 `devices.h` 声明应用接口，依赖调度器的初始化放到任务中。
 6. 分别构建启用和禁用组合。检查链接结果中是否残留旧器件符号，并按[移植指南](../PORTING.md)完成实板验收。

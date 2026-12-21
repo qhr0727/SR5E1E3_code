@@ -14,6 +14,7 @@
 #include <stdio.h>
 
 #include "hal_board.h"
+#include "flash_storage.h"
 #include "devices.h"
 #include "rtos_demo.h"
 
@@ -23,6 +24,10 @@ int main (void)
     if (canp_init(hal_can(), CANP_DEFAULT_BITRATE) != 0)
     {
         printf("[BOOT] CAN unavailable\r\n");
+    }
+    if (flash_storage_init() != 0)
+    {
+        printf("[BOOT] flash unavailable\r\n");
     }
     devices_init();
 

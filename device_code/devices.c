@@ -7,6 +7,11 @@
 #include "fram_storage.h"
 #endif
 
+#if WITH_FLASH
+#include <stdio.h>
+#include "flash_backend.h"
+#endif
+
 #if WITH_LAN8651
 #include "lan8651.h"
 #include "lan8651_t1s.h"
@@ -26,6 +31,12 @@ void devices_init(void)
     /* 网络复位需要任务延时，保留在网络任务中经 t1s_init 执行。 */
 #if WITH_FRAM
     if (fram_storage_init() != 0)
+    {
+        printf("[BOOT] storage init failed\r\n");
+    }
+#endif
+#if WITH_FLASH
+    if (flash_backend_init() != 0)
     {
         printf("[BOOT] storage init failed\r\n");
     }
@@ -68,6 +79,8 @@ uint32_t devices_storage_capacity(void)
 {
 #if WITH_FRAM
     return fram_storage_capacity();
+#elif WITH_FLASH
+    return flash_backend_capacity();
 #else
     return 0U;
 #endif
@@ -77,6 +90,8 @@ int devices_storage_read(uint32_t addr, uint8_t *buf, uint32_t len)
 {
 #if WITH_FRAM
     return fram_storage_read(addr, buf, len);
+#elif WITH_FLASH
+    return flash_backend_read(addr, buf, len);
 #else
     (void)addr;
     (void)buf;
@@ -89,6 +104,8 @@ int devices_storage_write(uint32_t addr, const uint8_t *buf, uint32_t len)
 {
 #if WITH_FRAM
     return fram_storage_write(addr, buf, len);
+#elif WITH_FLASH
+    return flash_backend_write(addr, buf, len);
 #else
     (void)addr;
     (void)buf;

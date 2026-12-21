@@ -1,12 +1,16 @@
 # ZFEVB-SR5E1E3 平台构建配置。SDK、启动、链接、FreeRTOS 移植和板级引脚由本文件接入。
-SDKID := StellarESDK-1.5.0
+SDK_DIR_NAME := ZFEVB_SR5E1E3
+PROJECT_ROOT_DIR := $(CURDIR)
 
-# 可在 make 命令行指定本机的 SDK 路径。
-STELLAR_E_SDK_RELATIVE_PATH ?= C:/StellarStudio-7.0/SDKS/$(SDKID)
+# 使用仓库内裁剪后的 SDK，编译器和 Make 由构建环境提供。
+STELLAR_E_SDK_RELATIVE_PATH ?= $(PROJECT_ROOT_DIR)/SDK/$(SDK_DIR_NAME)
 TEST_ROOT_DIR := $(STELLAR_E_SDK_RELATIVE_PATH)
 PROJECT_COMMON_DIR := $(STELLAR_E_SDK_RELATIVE_PATH)/Projects/SDKTests/CommonBuild
 CONFIG_BOARD := Config
 
+ifeq ($(wildcard $(PROJECT_COMMON_DIR)/make/test_defs.mk),)
+$(error Project-local SDK build files missing: $(PROJECT_COMMON_DIR))
+endif
 include $(PROJECT_COMMON_DIR)/make/test_defs.mk
 
 ################################################################################
@@ -24,6 +28,7 @@ BUILD_DRIVERS_DMA              := 1
 BUILD_DRIVERS_UART             := 1
 BUILD_DRIVERS_SPI              := 1
 BUILD_DRIVERS_CAN              := 1
+BUILD_DRIVERS_FLASH            := 1
 
 BUILD_DRIVERS_TIM              := 1
 BUILD_DRIVERS_HRTIM            := 1
@@ -33,7 +38,8 @@ APP_NAME := $(PROJECTNAME)
 TARGET_BUILD_DIR := $(TARGET_BUILD_DIR)$(BUILD_VARIANT)
 
 PLATFORM_SRCS := driver_code/board.c driver_code/system_boot.c \
-	driver_code/debug_uart.c \
+	driver_code/uart_config.c \
+	driver_code/flash_config.c \
 	driver_code/hrtim_pwm.c \
 	driver_code/sradc_sample.c \
 	driver_code/timts_pit.c \

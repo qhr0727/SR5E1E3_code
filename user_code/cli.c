@@ -2,7 +2,7 @@
  * cli.c
  *
  * RTOS 命令行核心与内置命令 + 串口本地前端
- * 命令: help ps free uptime net led echo ver reboot can fram
+ * 命令: help ps free uptime net led echo ver reboot can fram flash
  * 远程 TCP 前端见 cli_tcp.c 两者共用 cli_execute
  */
 
@@ -17,6 +17,7 @@
 #include "task.h"
 
 #include "hal_board.h"
+#include "flash_storage.h"
 #include "devices.h"
 #include "net_stack.h"
 #include "cli_tcp.h"
@@ -60,6 +61,9 @@ static void cmd_help (int argc, char **argv, cli_out_fn out, void *ctx)
     out("  can rx [timeout_ms]     receive one CAN frame\r\n", ctx);
     out("  fram w <addr> <b0..b5>  write FRAM bytes\r\n", ctx);
     out("  fram r <addr> <len>     read FRAM bytes\r\n", ctx);
+    out("  flash r <addr> <len>    read Data Flash bytes\r\n", ctx);
+    out("  flash w <addr> <b0..b5> write Data Flash (local only, erase first)\r\n", ctx);
+    out("  flash e <block 0-3>     erase Data Flash block (local only)\r\n", ctx);
     out("  reboot          system reset\r\n", ctx);
     out("  exit/quit       close remote session\r\n", ctx);
 }
@@ -379,6 +383,93 @@ static void cmd_fram (int argc, char **argv, cli_out_fn out, void *ctx)
 }
 
 //-------------------------------------------------------------------------------------------------------------------
+// 内部 Flash 原始服务验证命令 flash r/w/e
+// w/e 为破坏性操作 仅限本地调试串口 TCP 前端明文无认证 予以拒绝 (前端判别同 cmd_exit)
+//-------------------------------------------------------------------------------------------------------------------
+static void cmd_flash (int argc, char **argv, cli_out_fn out, void *ctx)
+{
+    uint8_t buf[32];
+    uint32_t addr, len;
+    int i, n;
+
+    if(0U == flash_storage_capacity())
+    {
+        out("flash unavailable\r\n", ctx);
+        return;
+    }
+    if((argc >= 4) && (0 == strcmp(argv[1], "w")))
+    {
+        if(out == cli_tcp_out)
+        {
+            out("flash w: local console only\r\n", ctx);
+            return;
+        }
+        addr = strtoul(argv[2], NULL, 0);
+        n = argc - 3;
+        if(n > (int)sizeof(buf))
+        {
+            n = (int)sizeof(buf);
+        }
+        for(i = 0; i < n; i ++)
+        {
+            buf[i] = (uint8_t)strtoul(argv[3 + i], NULL, 0);
+        }
+        if(0 == flash_storage_write(addr, buf, (uint32_t)n))
+        {
+            cli_printf(out, ctx, "wrote %d byte(s) @0x%lX\r\n", n, (unsigned long)addr);
+        }
+        else
+        {
+            out("write failed (erase first? range?)\r\n", ctx);
+        }
+        return;
+    }
+    if((argc >= 3) && (0 == strcmp(argv[1], "e")))
+    {
+        if(out == cli_tcp_out)
+        {
+            out("flash e: local console only\r\n", ctx);
+            return;
+        }
+        addr = strtoul(argv[2], NULL, 0);
+        if(0 == flash_storage_erase_block(addr))
+        {
+            cli_printf(out, ctx, "erased block %lu\r\n", (unsigned long)addr);
+        }
+        else
+        {
+            out("erase failed (block 0-3?)\r\n", ctx);
+        }
+        return;
+    }
+    if((argc >= 4) && (0 == strcmp(argv[1], "r")))
+    {
+        addr = strtoul(argv[2], NULL, 0);
+        len  = strtoul(argv[3], NULL, 0);
+        if((0 == len) || (len > sizeof(buf)))
+        {
+            out("len must be 1-32\r\n", ctx);
+            return;
+        }
+        if(0 == flash_storage_read(addr, buf, len))
+        {
+            cli_printf(out, ctx, "@0x%lX:", (unsigned long)addr);
+            for(i = 0; i < (int)len; i ++)
+            {
+                cli_printf(out, ctx, " %02X", buf[i]);
+            }
+            out("\r\n", ctx);
+        }
+        else
+        {
+            out("read failed (range/init?)\r\n", ctx);
+        }
+        return;
+    }
+    out("usage: flash r <addr> <len> | flash w <addr> <b0..b5> | flash e <block>\r\n", ctx);
+}
+
+//-------------------------------------------------------------------------------------------------------------------
 // 命令注册表
 //-------------------------------------------------------------------------------------------------------------------
 typedef struct
@@ -403,6 +494,7 @@ static const cli_cmd_t cli_cmds[] =
     {"plca",   cmd_plca},
     {"can",    cmd_can},
     {"fram",   cmd_fram},
+    {"flash",  cmd_flash},
 };
 
 //-------------------------------------------------------------------------------------------------------------------

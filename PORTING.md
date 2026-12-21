@@ -2,37 +2,43 @@
 
 [工程首页](README.md) · [驱动与引脚](driver_code/README.md) · [协议与接口](protocol_code/README.md) · [外设与选型](device_code/README.md) · [任务与 CLI](user_code/README.md)
 
-应用通过 `devices.h` 使用器件，通过 `protocol_code` 中的公共接口使用 SPI、CAN 和板级服务。外设驱动实现具体芯片的指令与时序。平台实现负责控制器、片选、引脚复用、中断、调试串口、时钟和复位。
+应用通过 `devices.h` 使用器件，通过 `protocol_code` 中的公共接口使用 SPI、CAN、UART、Data Flash 和板级服务。外设驱动实现具体芯片的指令与时序。平台实现负责控制器、片选、引脚复用、中断、调试串口、时钟和复位。
 
 ## 在原板上构建
 
-在 StellarStudio 7.0 的构建环境中，可直接从工程根目录执行表中的命令。默认 SDK 为 StellarESDK 1.5.0。使用普通 PowerShell 时，先将 SDK 工具加入当前会话的搜索路径。下面的示例对应本工程使用的 Windows 工具包。
+工程将构建所需的 StellarESDK 1.5.0 模块和 CommonBuild 资源放在 SDK/ZFEVB_SR5E1E3/，不需要安装 StellarStudio。构建环境仍需提供 GNU Arm Embedded 10.3、GNU Make，以及 SDK Makefile 使用的 GNU 命令行工具（如 pwd、tr、find、sed、rm、mkdir）。以下命令展示 PowerShell 配置方式，路径按本机安装调整。
 
-```powershell
-$tools = 'C:/StellarStudio-7.0/SDKS/TOOLS-1.4.0'
-$env:PATH = "$tools/HostTools/CoreUtils/bin;$tools/Toolchain/ARM/MINGW64_NT/10.3-2021.10/bin;$env:PATH"
-make.exe --version
-arm-none-eabi-gcc.exe --version
-```
+PowerShell 示例
 
-安装在其他目录时，按实际位置调整 `$tools`，并在构建时传入 SDK 目录，例如 `make STELLAR_E_SDK_RELATIVE_PATH=D:/StellarStudio-7.0/SDKS/StellarESDK-1.5.0 all`。切换 SDK、编译器或生成配置后，在 IDE 中清理旧产物再重新构建。
+    $gccBin = 'C:/toolchains/arm-gnu-toolchain-10.3/bin'
+    $makeBin = 'C:/tools/msys64/usr/bin'
+    $env:PATH = "$gccBin;$makeBin;$env:PATH"
+    make.exe --version
+    arm-none-eabi-gcc.exe --version
+    make.exe all
+
+本机若使用 StellarStudio 附带的 GNU Arm 编译器和 CoreUtils，也可将对应 Toolchain/ARM/.../bin 与 HostTools/CoreUtils/bin 加入 PATH。SDK 默认从仓库内读取，也可用 make STELLAR_E_SDK_RELATIVE_PATH=D:/sdk/ZFEVB_SR5E1E3 all 指定另一份 SDK。不同编译器或生成配置应使用独立构建目录。
 
 | 构建命令 | 网卡 | 存储 | 默认 Debug 产物目录 |
 | --- | --- | --- | --- |
 | `make all` | LAN8651 | 关闭 | `Debug` |
-| `make WITH_FRAM=1 all` | LAN8651 | SPI FRAM | `Debug-net1-storage1` |
-| `make WITH_LAN8651=0 WITH_FRAM=1 all` | 关闭 | SPI FRAM | `Debug-net0-storage1` |
-| `make WITH_LAN8651=0 all` | 关闭 | 关闭 | `Debug-net0-storage0` |
+| `make WITH_FRAM=1 all` | LAN8651 | SPI FRAM | `Debug-net1-storage1-flash0` |
+| `make WITH_LAN8651=0 WITH_FRAM=1 all` | 关闭 | SPI FRAM | `Debug-net0-storage1-flash0` |
+| `make WITH_LAN8651=0 all` | 关闭 | 关闭 | `Debug-net0-storage0-flash0` |
+| `make WITH_FLASH=1 all` | LAN8651 | 内部 Flash | `Debug-net1-storage0-flash1` |
+| `make WITH_LAN8651=0 WITH_FLASH=1 all` | 关闭 | 内部 Flash | `Debug-net0-storage0-flash1` |
 
-各目录位于 `build/sr5e1/Config/core1/`，文件名沿用 `fireware.elf`、`fireware.hex` 和 `fireware.bin`。默认配置保留原工程关闭 FRAM 初始化的行为。启用其他组合时，调试器应选择对应目录中的 ELF。各组合顺序构建，SDK 在工程根目录共用临时链接清单 `c_objs.lst`。
+`WITH_FRAM` 与 `WITH_FLASH` 互斥，同时为 1 时构建报错。各目录位于 `build/sr5e1/Config/core1/`，文件名沿用 `fireware.elf`、`fireware.hex` 和 `fireware.bin`。默认配置保留原工程关闭 FRAM 初始化的行为。启用其他组合时，调试器应选择对应目录中的 ELF。各组合顺序构建，SDK 在工程根目录共用临时链接清单 `c_objs.lst`。
 
 ## 替换 MCU
 
 1. 以 [driver_code/platform.mk](driver_code/platform.mk) 为入口接入新平台的 SDK、启动文件、链接脚本、FreeRTOS 移植、编译选项和时钟。可替换整个 `driver_code`，也可通过 `make PLATFORM_MK=path/to/platform.mk` 指定其他平台。新平台读取根 Makefile 提供的 `PORTABLE_SRCS`、`PORTABLE_INCS` 和 `PORTABLE_DEFS`。保留每层独立的头文件搜索路径可以在构建时发现越层引用。
-2. 实现 [hal_board.h](protocol_code/hal_board.h) 的板级服务。初始化完成后需能使用标准输出和非阻塞控制台输入。当前平台的 printf 重定向在 `driver_code/debug_uart.c`。网络复位使用逻辑有效值，中断输入返回原始电平，下降沿回调须支持 FreeRTOS 的 FromISR API。硬件启动钩子见 `driver_code/system_boot.c`。
-3. 实现 [spi_port.h](protocol_code/spi_port.h) 的 `spi_port_ops`。每次传输保持一次完整片选，发送指针为空时发送零，接收指针为空时丢弃数据，两个指针不可同时为空。8 位和 16 位接口的长度均以帧为单位。失败要释放片选、恢复控制器并返回负值。启动阶段不能只依赖尚未运行的系统节拍。
-4. 通过 `hal_can()` 提供 [canp_ops_t](protocol_code/can_protocol.h)。检查帧长度、过滤、超时和接收队列的语义。当前板使用 CAN1，经典 CAN 默认 1 Mbit/s。
-5. 复用 FreeRTOS 的任务、互斥锁、队列、静态分配、任务统计和 1 ms 节拍配置。当前网络栈和应用仍使用 FreeRTOS API。更换 RTOS 或改变节拍时，需要另行适配任务和同步接口，核对 1 ms 轮询是否会被截断为零。
+2. 实现 [hal_board.h](protocol_code/hal_board.h) 的板级服务。初始化完成后需能使用标准输出和非阻塞控制台输入。当前平台的 printf 重定向在 `driver_code/uart_config.c`。网络复位使用逻辑有效值，中断输入返回原始电平，下降沿回调须支持 FreeRTOS 的 FromISR API。硬件启动钩子见 `driver_code/system_boot.c`。
+3. 实现 [uart_protocol.h](protocol_code/uart_protocol.h) 的控制台端口。读取返回实际字节数，`timeout_ms=0` 真非阻塞；发送超时为整次预算。当前平台用 SDK 缓冲接收环 + 临界区排空（UART3 优先级 4），不依赖 SDK `uart_read` 返回值。旧 `debug_uart_*` 兼容层须保留或明确调整返回值语义。
+4. 实现 [flash_storage.h](protocol_code/flash_storage.h) 的 Data Flash 服务。核对目标芯片数据区基址、块布局、编程页对齐（当前 SSD 要求 dest%8==0、(source|size)%4==0）与解锁流程。写入经对齐暂存拼页，递归事务锁覆盖复合操作。无片内数据闪存的芯片可让服务返回失败，应用侧容量为 0。
+5. 实现 [spi_port.h](protocol_code/spi_port.h) 的 `spi_port_ops`。每次传输保持一次完整片选，发送指针为空时发送零，接收指针为空时丢弃数据，两个指针不可同时为空。8 位和 16 位接口的长度均以帧为单位。失败要释放片选、恢复控制器并返回负值。启动阶段不能只依赖尚未运行的系统节拍。
+6. 通过 `hal_can()` 提供 [canp_ops_t](protocol_code/can_protocol.h)。检查帧长度、过滤、超时和接收队列的语义。当前板使用 CAN1，经典 CAN 默认 1 Mbit/s。
+7. 复用 FreeRTOS 的任务、互斥锁、队列、静态分配、任务统计和 1 ms 节拍配置。当前网络栈和应用仍使用 FreeRTOS API。更换 RTOS 或改变节拍时，需要另行适配任务和同步接口，核对 1 ms 轮询是否会被截断为零。
 
 本板的 `Config.gpio`、`clock_cfg.Sr5e1_clk`、`src-gen` 以及 StellarStudio 工程文件保留在生成工具原有位置。新平台可直接忽略这些文件，使用自己的引脚和时钟生成流程。原 `driver_code/spi_config.h` 的板级旧接口仍在，使用旧 `spi_protocol_*_array` 的外部代码需改用 [spi_protocol.h](protocol_code/spi_protocol.h) 中按逻辑端点传输的接口。
 
@@ -56,18 +62,18 @@ arm-none-eabi-gcc.exe --version
 
 ## 构建检查
 
-修改分层接口或构建清单后，按上表顺序构建四种组合。检查各自的 ELF 和链接映射文件，避免将其他组合遗留的目标文件误认为本次链接内容。以下命令在已配置工具链的 PowerShell 中执行。
+修改分层接口或构建清单后，按上表顺序构建各组合。检查各自的 ELF 和链接映射文件，避免将其他组合遗留的目标文件误认为本次链接内容。以下命令在已配置工具链的 PowerShell 中执行。
 
 ```powershell
 $root = 'build/sr5e1/Config/core1'
-foreach ($variant in 'Debug','Debug-net1-storage1','Debug-net0-storage1','Debug-net0-storage0') {
+foreach ($variant in 'Debug','Debug-net1-storage1-flash0','Debug-net0-storage1-flash0','Debug-net0-storage0-flash0','Debug-net1-storage0-flash1','Debug-net0-storage0-flash1') {
     Write-Output $variant
     arm-none-eabi-nm.exe --defined-only "$root/$variant/fireware.elf" |
-        Select-String ' (cli_execute|canp_can1_ops|lan8651_t1s_ops|TC6_Init|fram_storage_init)$'
+        Select-String ' (cli_execute|canp_can1_ops|uart_protocol_init|flash_storage_init|lan8651_t1s_ops|TC6_Init|fram_storage_init|flash_backend_init)$'
 }
 ```
 
-四种组合都应含 `cli_execute` 和 `canp_can1_ops`。仅网卡启用时应出现 `lan8651_t1s_ops`、`TC6_Init`，仅存储启用时应出现 `fram_storage_init`。此检查针对当前 Debug 配置，开启链接时优化后符号可能被内联或改名。
+各组合都应含 `cli_execute`、`canp_can1_ops`、`uart_protocol_init` 和 `flash_storage_init`。仅网卡启用时应出现 `lan8651_t1s_ops`、`TC6_Init`，仅 FRAM 启用时应出现 `fram_storage_init`，仅 Flash 后端启用时应出现 `flash_backend_init`。此检查针对当前 Debug 配置，开启链接时优化后符号可能被内联或改名。同时核对 map 文件 .bss：256 字节 UART 接收环在所有构建，16KB 块缓冲仅出现在 `WITH_FLASH=1` 构建。
 
 检查各层编译依赖时，在对应目录的 `fireware.map` 中找 `LOAD` 条目，再查看相应目标旁的 `.d` 文件。驱动应独立于具体器件和应用头。协议层不应包含器件头或寄存器头。应用经 `device_code/devices.h` 使用器件服务。平台统一预包含的 `driver_code/FreeRTOSConfig.h` 适用于所有编译单元。
 
@@ -79,3 +85,5 @@ foreach ($variant in 'Debug','Debug-net1-storage1','Debug-net0-storage1','Debug-
 2. 用逻辑分析仪确认实际 SCK、低有效片选、复位脉宽、IRQ 下降沿和 SPI 超时后的片选释放。
 3. 验证 CAN 回环或对端收发。网卡启用时测试 `net`、`plca`、默认地址 192.168.1.100 的 ping、UDP 5000 回显和 TCP 23 CLI。网卡禁用时验证串口 CLI 仍可用。
 4. 存储启用时先读 ID，在专用测试区备份后验证跨 256 字节边界的写入和回读，恢复原数据。未启用时确认 `fram` 提示不可用。
+5. Data Flash 原始服务：串口执行 `flash e 0` → `flash w 0x0 …` → `flash r 0x0 16` 回读一致；未擦除页写入返回失败；非对齐地址/长度写入正确；TCP 前端执行 `flash w/e` 被拒绝。`WITH_FLASH=1` 时验证 `fram r/w` 经统一接口回读一致、跨 16KB 块写入正确，擦写后掉电重启抽查数据保持。
+6. UART 接管：无输入时控制台读取立即返回 0（不泄露陈旧缓冲），连续快速输入不丢行。

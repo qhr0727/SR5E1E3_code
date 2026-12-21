@@ -5,7 +5,7 @@
 #include <test_env.h>
 #include <osal.h>
 #include "board_pins.h"
-#include "debug_uart.h"
+#include "uart_protocol.h"
 #include "system_init.h"
 #include "can_config.h"
 
@@ -14,7 +14,7 @@ void hal_board_init(void)
     osal_sys_unlock();
     test_env_init((TestInit_t)(TEST_INIT_CLOCK | TEST_INIT_GPIO | TEST_INIT_BOARD |
                                TEST_INIT_IRQ | TEST_INIT_OSAL));
-    debug_uart_init();
+    uart_protocol_init(UART_PORT_CONSOLE, 0U);
     system_rgb_pwm_init();
 }
 
@@ -39,7 +39,7 @@ void hal_led_set(hal_led_t led, uint8_t brightness)
 
 uint32_t hal_console_read(uint8_t *buf, uint32_t len)
 {
-    return debug_uart_read_buffer(buf, len);
+    return uart_protocol_read(UART_PORT_CONSOLE, buf, len, 0U);
 }
 
 void hal_board_info(char *buf, size_t size)

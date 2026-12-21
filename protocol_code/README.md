@@ -2,7 +2,7 @@
 
 [工程首页](../README.md) · [驱动实现](../driver_code/README.md) · [器件接入](../device_code/README.md) · [网络应用](../user_code/README.md) · [移植指南](../PORTING.md)
 
-本目录定义跨平台的数据类型、函数调用约定和后端接口，另包含 lwIP 及其 FreeRTOS 移植。读取接口时先确认**谁提供实现、何时选择实现**。SPI、CAN 和 T1S 的选择方式不同。
+本目录定义跨平台的数据类型、函数调用约定和后端接口，另包含 lwIP 及其 FreeRTOS 移植。读取接口时先确认**谁提供实现、何时选择实现**。SPI、CAN、T1S 的选择方式不同，UART 与 Data Flash 同板级服务由平台直接实现。
 
 | 能力 | 上层使用 | 实现与选择 |
 | --- | --- | --- |
@@ -10,6 +10,8 @@
 | SPI | [spi_protocol.h](spi_protocol.h) | [spi_port.h](spi_port.h) 声明唯一的 `spi_port_ops`，平台提供定义，调用方传入逻辑端点 |
 | CAN | [can_protocol.h](can_protocol.h) | 调用方经 `hal_can()` 获得 `canp_ops_t`，本板返回 [CAN1 操作表](../driver_code/can_config.c) |
 | 10BASE-T1S | [t1s_protocol.h](t1s_protocol.h) | [devices_net()](../device_code/devices.c) 提供 `t1s_ops_t`，器件实现网络帧和链路操作 |
+| UART 字节流 | [uart_protocol.h](uart_protocol.h) | 平台在 [uart_config.c](../driver_code/uart_config.c) 实现控制台端口，链接时确定 |
+| Data Flash 存储 | [flash_storage.h](flash_storage.h) | 平台在 [flash_config.c](../driver_code/flash_config.c) 实现，链接时确定 |
 | IPv4 / TCP / UDP | [lwIP 2.2.0](lwip/LICENSE-NOTE.md) | [net_stack.c](../user_code/net_stack.c) 将 lwIP 的网络接口连接到 T1S 后端 |
 
 ## SPI 事务
@@ -45,6 +47,30 @@ int send_status(uint8_t status)
 - `ide` 区分标准帧和扩展帧。`dlc` 在公共接口中表示数据字节数。默认使用经典 CAN，长度为 0 至 8。结构体预留 64 字节用于 CAN FD。
 - `canp_receive()` 从队列取帧，超时单位为毫秒。当前后端传 0 立即返回，-1 可表示无帧、超时或队列未初始化。不要在 ISR 中等待接收。
 - 本板的 BRS 由控制器整体配置决定。启用 FD 前需核对控制器和对端支持、SDK 的 DLC 编码、过滤器及重启期间的收发间断。现有 CLI 只发送经典标准帧。
+
+## UART 字节流
+
+[uart_protocol.h](uart_protocol.h) 声明初始化、发送和读取三个接口，本板由 [uart_config.c](../driver_code/uart_config.c) 在 UART3 上实现，帧格式固定 8N1。printf 重定向（`_write`）与 `hal_console_read` 均走此接口。
+
+| 调用 | 约定 |
+| --- | --- |
+| `uart_protocol_init(port, baudrate)` | 0 成功。baudrate 传 0 用平台默认 460800，仅支持标准波特率表取值 |
+| `uart_protocol_write(port, buf, len, timeout_ms)` | 0 成功 -1 失败。`timeout_ms` 为**整次调用预算**（非逐字节），0 用默认预算，实际保留每字节下限 |
+| `uart_protocol_read(port, buf, len, timeout_ms)` | 返回**实际拷贝字节数**。0 真非阻塞立即返回；>0 至多等待相应毫秒，超时返回已收数量 |
+
+- 读取不依赖 SDK `uart_read` 的返回值（其恒返回请求长度）。接收环由平台维护，临界区内计算可用数并拷贝，无数据时返回 0，不会交出未更新的缓冲内容。环满丢最旧字节。
+- 读取仅限任务上下文；带超时读取要求调度器已运行。发送为轮询实现，调度器启动前与 ISR 可用，ISR 中应限制输出长度。并发写可能按字节交错，调用方自行串行化。
+- 旧 `debug_uart_*` 接口保留为兼容层，`debug_uart_write_buffer` 仍返回剩余未发送字节数。
+
+## Data Flash 存储
+
+[flash_storage.h](flash_storage.h) 面向片内专用 64KB Data Flash（0x08F00000，4×16KB 块），与代码 Flash 隔离。`addr` 为数据区内偏移。本板由 [flash_config.c](../driver_code/flash_config.c) 基于 SDK FLASH 驱动（C55 SSD）实现，启动时解锁全部数据块。
+
+- **写前须擦除。** `write` 支持任意地址/长度，内部按 16 字节编程页经对齐暂存缓冲拼整页，满足 SSD 的 `dest%8==0`、`(source|size)%4==0` 约束；页内写入范围外的字节须仍为 0xFF，否则返回 -1。编程后逐页校验。
+- `erase_block(block)` 以 16KB 块为单位，block 取 0..3。擦除/写入期间掉电不保证数据完整。
+- 全部接口禁止 ISR 调用。SSD 同步忙等，擦除耗时较长，期间中断开放、其他任务可运行。
+- **事务锁。** 互斥锁为递归锁，单次 API 内部自行加锁；`flash_storage_acquire/release` 供读-改-擦-写等复合事务整段持有（同任务成对），内部单次调用递归重入。[flash_backend](../device_code/flash/flash_backend.c) 与原始 CLI 共用此锁，复合事务期间单次调用被串行化。
+- `WITH_FLASH=1` 时 `devices_storage_*` 由 [flash_backend](../device_code/flash/flash_backend.c) 接管，自动按 16KB 块读-改-擦-写，应用侧语义与 FRAM 一致；定位为低频配置/状态存储。
 
 ## T1S 和 lwIP 的边界
 

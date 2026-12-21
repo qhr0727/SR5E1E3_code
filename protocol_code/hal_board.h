@@ -20,7 +20,7 @@ typedef enum
 void hal_board_init(void);
 const canp_ops_t *hal_can(void);
 void hal_led_set(hal_led_t led, uint8_t brightness);             /* 0..100 */
-uint32_t hal_console_read(uint8_t *buf, uint32_t len);           /* 非阻塞 */
+uint32_t hal_console_read(uint8_t *buf, uint32_t len);           /* 非阻塞 返回实际字节数 */
 void hal_board_info(char *buf, size_t size);
 void hal_reset(void);
 
