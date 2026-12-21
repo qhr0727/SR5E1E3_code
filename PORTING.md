@@ -8,16 +8,16 @@
 
 工程将构建所需的 StellarESDK 1.5.0 模块和 CommonBuild 资源放在 SDK/ZFEVB_SR5E1E3/，不需要安装 StellarStudio。构建环境仍需提供 GNU Arm Embedded 10.3、GNU Make，以及 SDK Makefile 使用的 GNU 命令行工具（如 pwd、tr、find、sed、rm、mkdir）。以下命令展示 PowerShell 配置方式，路径按本机安装调整。
 
-PowerShell 示例
+在 Windows 上使用 StellarStudio 配套的 Make 时，只需将 `HostTools/CoreUtils/bin` 加入 `PATH`。当前单板会从同一工具包中定位 GNU Arm Embedded 10.3，设置仅在本次构建及其子进程中生效。使用独立工具链时，可以将其 `bin` 目录加入 `PATH`，或者显式指定 `STELLAR_E_SDK_TOOLCHAIN_PATH`。显式指定优先于自动查找。
 
-    $gccBin = 'C:/toolchains/arm-gnu-toolchain-10.3/bin'
-    $makeBin = 'C:/tools/msys64/usr/bin'
-    $env:PATH = "$gccBin;$makeBin;$env:PATH"
-    make.exe --version
-    arm-none-eabi-gcc.exe --version
-    make.exe all
+在主仓根目录执行以下命令。第二条展示如何指定独立工具链，路径按实际安装位置调整。
 
-本机若使用 StellarStudio 附带的 GNU Arm 编译器和 CoreUtils，也可将对应 Toolchain/ARM/.../bin 与 HostTools/CoreUtils/bin 加入 PATH。SDK 默认从仓库内读取，也可用 make STELLAR_E_SDK_RELATIVE_PATH=D:/sdk/ZFEVB_SR5E1E3 all 指定另一份 SDK。不同编译器或生成配置应使用独立构建目录。
+```powershell
+make all BOARD=SR5E1E3
+make all BOARD=SR5E1E3 STELLAR_E_SDK_TOOLCHAIN_PATH=D:/toolchains/arm-gnu-10.3/bin
+```
+
+在单板目录内执行 `make all` 即可。SDK 默认从仓库内读取，也可用 `make STELLAR_E_SDK_RELATIVE_PATH=D:/sdk/ZFEVB_SR5E1E3 all` 指定另一份 SDK。更换编译器或 SDK 后应使用 `make -B all` 强制重编。
 
 | 构建命令 | 网卡 | 存储 | 默认 Debug 产物目录 |
 | --- | --- | --- | --- |

@@ -13,6 +13,19 @@ $(error Project-local SDK build files missing: $(PROJECT_COMMON_DIR))
 endif
 include $(PROJECT_COMMON_DIR)/make/test_defs.mk
 
+# Windows 上优先使用显式工具链目录，否则查找与 CoreUtils 配套的 GCC。
+ifeq ($(OS)-$(TOOLCHAIN),Windows_NT-ARM)
+PATH_SEPARATOR := ;
+ST_ARM_BIN := $(abspath $(dir $(MAKE_COMMAND))/../../../Toolchain/ARM/MINGW64_NT/10.3-2021.10/bin)
+ifneq ($(wildcard $(ST_ARM_BIN)/arm-none-eabi-gcc.exe),)
+STELLAR_E_SDK_TOOLCHAIN_PATH ?= $(ST_ARM_BIN)
+endif
+ifdef STELLAR_E_SDK_TOOLCHAIN_PATH
+# toolchain_arm_m7.mk 会重新赋值，保留选中的目录供 SDK 设置构建进程的 PATH。
+override STELLAR_E_SDK_TOOLCHAIN_PATH := $(subst \,/,$(STELLAR_E_SDK_TOOLCHAIN_PATH))
+endif
+endif
+
 ################################################################################
 # Project builds
 ################################################################################
