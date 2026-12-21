@@ -21,7 +21,6 @@
 #include "sradc_sample.h"
 #include "timts_pit.h"
 #include "system_init.h"
-#include "spi_config.h"
 #include "can_config.h"
 #include "motor_exti_config.h"
 

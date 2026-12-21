@@ -62,7 +62,7 @@ PLATFORM_SRCS := driver_code/board.c driver_code/system_boot.c \
 	driver_code/motor_exti_config.c
 
 C_SRCS += $(PLATFORM_SRCS) $(PORTABLE_SRCS)
-C_INCS += src-gen src-gen/sr5e1 driver_code protocol_code
+C_INCS += src-gen src-gen/sr5e1 driver_code protocol_code $(HAL_INCS)
 # SDK FreeRTOS.h 优先引用自身目录下的默认配置，预包含项目配置覆盖其默认值。
 C_OPTS += -include driver_code/FreeRTOSConfig.h
 LIBS = -lm

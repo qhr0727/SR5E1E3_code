@@ -10,14 +10,14 @@
 | 上层使用的接口 | 本层实现 | 主要职责 |
 | --- | --- | --- |
 | [hal_board.h](../protocol_code/hal_board.h) | [board.c](board.c) | 板级初始化、LED、控制台、时间、复位、网络辅助引脚和 CAN 后端选择 |
-| [spi_port.h](../protocol_code/spi_port.h) | [spi_config.c](spi_config.c) | 实现 `spi_port_ops`，选择分频、切换帧宽、管理片选和超时恢复 |
+| [共享 SPI HAL](../../HAL/landtower_hal_spi.h) | [spi_config.c](spi_config.c) | 注册总线和设备，提供 `hal_spi_ops_t`，实现分频、帧宽、片选、总线锁和超时恢复 |
 | [can_protocol.h](../protocol_code/can_protocol.h) | [can_config.c](can_config.c) | 实现 `canp_can1_ops`，转换 CAN 帧、设置过滤器、处理中断和队列 |
 | [uart_protocol.h](../protocol_code/uart_protocol.h) | [uart_config.c](uart_config.c) | 实现控制台端口：SDK 缓冲接收环 + 临界区排空计数，轮询发送，`_write`/`_sbrk` 重定向，保留 `debug_uart_*` 兼容层 |
 | [flash_storage.h](../protocol_code/flash_storage.h) | [flash_config.c](flash_config.c) | 实现 Data Flash 服务：解锁、页合并暂存编程、块擦除、递归事务锁 |
 | 标准输出和控制台输入 | [uart_config.c](uart_config.c) | 通过 `_write` 重定向输出，接收中断填充 256 字节环形缓冲 |
 | 启动与调度 | [system_boot.c](system_boot.c)、[FreeRTOSConfig.h](FreeRTOSConfig.h) | 暖复位处理、系统节拍、堆和中断优先级配置 |
 
-[driver_headfile.h](driver_headfile.h) 仅供平台内部使用。器件代码通过 [spi_protocol.h](../protocol_code/spi_protocol.h) 发起事务。
+[driver_headfile.h](driver_headfile.h) 仅供平台内部使用。器件代码通过 [landtower_hal_spi.h](../../HAL/landtower_hal_spi.h) 的 `hal_spi_*` 发起事务。
 SDK 私有头、外设实例指针和寄存器访问都留在本层。
 
 ## 从复位到任务运行
@@ -67,8 +67,8 @@ SDK 私有头、外设实例指针和寄存器访问都留在本层。
 
 ### 运行约束
 
-- 两个 SPI 端口各占一个控制器。若共用控制器，需在板级实现整笔事务互斥，并在拉低片选前应用当前器件的模式和分频。
-- SPI 采用阻塞轮询。事务失败后会释放片选并复位相应控制器。旧 [spi_config.h](spi_config.h) 接口仍由调用者控制片选，无法返回传输状态。
+- 两个 SPI 设备各占一个控制器。平台为每个控制器提供总线锁，HAL 在锁内应用设备配置并执行整条消息。共享控制器的设备应挂载到同一个总线对象。
+- SPI 采用同步阻塞轮询，支持主机模式的 8 位和 16 位帧，长度统一按字节计，16 位缓冲要求双字节对齐且长度为偶数。事务失败后停止硬件访问缓冲区并恢复控制器，HAL 释放片选和锁。旧数组包装接口已移除。
 - CAN 默认接收标准帧和扩展帧。静态队列深度为 16 帧，队满时丢弃新帧。追加过滤条件时需同时检查已有的全通过滤器，重启控制器会短暂中断收发。
 - UART 接收用 SDK INT_BUFF_SYNC 连续环形缓冲（SDK 中断末尾无条件写回 CR1，回调内重挂载会被覆盖，故不用逐字节回调方案）。读取在临界区内按环指针计算实际字节数，不调用 `uart_read`（其返回值恒为请求长度）。环满丢最旧字节。
 - Data Flash 操作为 SSD 同步忙等，持递归事务锁期间其他任务可运行但同类调用被阻塞；擦除 16KB 块耗时较长，禁止 ISR 调用。写入目标页须已擦除，页合并要求范围外字节为 0xFF。
@@ -78,7 +78,7 @@ SDK 私有头、外设实例指针和寄存器访问都留在本层。
 
 1. 以 [platform.mk](platform.mk) 为参考，接入目标 SDK、启动文件、链接脚本、时钟、引脚和 FreeRTOS 移植。新平台可通过 `make PLATFORM_MK=path/to/platform.mk all` 选用。
 2. 保留根 [Makefile](../Makefile) 提供的上层源码、头文件路径和器件选择宏。沿用分层头文件搜索范围，避免上层依赖厂商 SDK。
-3. 按本页接口表实现板级服务、SPI 和 CAN。先打通启动、串口和节拍，再逐项接入总线。根据目标芯片的复位域重新设计启动钩子和复位请求。
+3. 按本页接口表实现板级服务、共享 SPI HAL 的平台回调和 CAN。先打通启动、串口和节拍，再逐项接入总线。根据目标芯片的复位域重新设计启动钩子和复位请求。
 4. 核对链接映射文件中的中断向量、任务栈、堆和静态缓冲区。确认内存布局符合目标芯片的 RAM 和 Flash 容量。
 
 ## 验收

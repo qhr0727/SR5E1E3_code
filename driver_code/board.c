@@ -16,6 +16,10 @@ void hal_board_init(void)
                                TEST_INIT_IRQ | TEST_INIT_OSAL));
     uart_protocol_init(UART_PORT_CONSOLE, 0U);
     system_rgb_pwm_init();
+    if (hal_spi_platform_init() != 0)
+    {
+        printf("[BOOT] SPI bus registration failed\r\n");
+    }
 }
 
 const canp_ops_t *hal_can(void)

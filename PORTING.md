@@ -2,7 +2,7 @@
 
 [工程首页](README.md) · [驱动与引脚](driver_code/README.md) · [协议与接口](protocol_code/README.md) · [外设与选型](device_code/README.md) · [任务与 CLI](user_code/README.md)
 
-应用通过 `devices.h` 使用器件，通过 `protocol_code` 中的公共接口使用 SPI、CAN、UART、Data Flash 和板级服务。外设驱动实现具体芯片的指令与时序。平台实现负责控制器、片选、引脚复用、中断、调试串口、时钟和复位。
+应用通过 `devices.h` 使用器件。SPI 器件使用主仓 [共享 SPI HAL](../HAL/landtower_hal_spi.h)，CAN、UART、Data Flash 和板级服务继续使用 `protocol_code` 中的公共接口。外设驱动实现具体芯片的指令与时序。平台实现负责控制器、片选、引脚复用、中断、调试串口、时钟和复位。
 
 ## 在原板上构建
 
@@ -17,7 +17,7 @@ make all BOARD=SR5E1E3
 make all BOARD=SR5E1E3 STELLAR_E_SDK_TOOLCHAIN_PATH=D:/toolchains/arm-gnu-10.3/bin
 ```
 
-在单板目录内执行 `make all` 即可。SDK 默认从仓库内读取，也可用 `make STELLAR_E_SDK_RELATIVE_PATH=D:/sdk/ZFEVB_SR5E1E3 all` 指定另一份 SDK。更换编译器或 SDK 后应使用 `make -B all` 强制重编。
+在单板目录内执行 `make all` 即可。`COMMON_ROOT` 默认指向父目录，可通过 `make COMMON_ROOT=F:/work/code/LT_IntegratedElectronics all` 指定公共代码根目录。Makefile 使用 `vpath` 在该目录下查找 `APP/%.c`、`BSP/%.c` 和 `HAL/%.c`。当前共享源码清单包含 `HAL/landtower_hal_spi.c`，头文件路径为 `$(COMMON_ROOT)/HAL`，对象和依赖文件保存在各构建组合自己的 `HAL/` 子目录。SDK 默认从仓库内读取，也可用 `make STELLAR_E_SDK_RELATIVE_PATH=D:/sdk/ZFEVB_SR5E1E3 all` 指定另一份 SDK。更换编译器或 SDK 后应使用 `make -B all` 强制重编。
 
 | 构建命令 | 网卡 | 存储 | 默认 Debug 产物目录 |
 | --- | --- | --- | --- |
@@ -36,18 +36,18 @@ make all BOARD=SR5E1E3 STELLAR_E_SDK_TOOLCHAIN_PATH=D:/toolchains/arm-gnu-10.3/b
 2. 实现 [hal_board.h](protocol_code/hal_board.h) 的板级服务。初始化完成后需能使用标准输出和非阻塞控制台输入。当前平台的 printf 重定向在 `driver_code/uart_config.c`。网络复位使用逻辑有效值，中断输入返回原始电平，下降沿回调须支持 FreeRTOS 的 FromISR API。硬件启动钩子见 `driver_code/system_boot.c`。
 3. 实现 [uart_protocol.h](protocol_code/uart_protocol.h) 的控制台端口。读取返回实际字节数，`timeout_ms=0` 真非阻塞；发送超时为整次预算。当前平台用 SDK 缓冲接收环 + 临界区排空（UART3 优先级 4），不依赖 SDK `uart_read` 返回值。旧 `debug_uart_*` 兼容层须保留或明确调整返回值语义。
 4. 实现 [flash_storage.h](protocol_code/flash_storage.h) 的 Data Flash 服务。核对目标芯片数据区基址、块布局、编程页对齐（当前 SSD 要求 dest%8==0、(source|size)%4==0）与解锁流程。写入经对齐暂存拼页，递归事务锁覆盖复合操作。无片内数据闪存的芯片可让服务返回失败，应用侧容量为 0。
-5. 实现 [spi_port.h](protocol_code/spi_port.h) 的 `spi_port_ops`。每次传输保持一次完整片选，发送指针为空时发送零，接收指针为空时丢弃数据，两个指针不可同时为空。8 位和 16 位接口的长度均以帧为单位。失败要释放片选、恢复控制器并返回负值。启动阶段不能只依赖尚未运行的系统节拍。
+5. 为 [共享 SPI HAL](../HAL/landtower_hal_spi.h) 实现 `hal_spi_ops_t`，提供总线锁、配置、数据交换、片选和毫秒计时回调。每个物理控制器注册一个 `hal_spi_bus_t`，每个独立片选挂载一个 `hal_spi_device_t`。配置按设备保存，HAL 持锁后切换模式和速率，复合消息期间保持片选。长度统一按字节计，16 位帧要求偶数字节和双字节对齐。空发送指针发送零，空接收指针丢弃数据。错误回调返回前停止控制器访问缓冲区，由 HAL 释放片选和锁并使配置缓存失效。启动阶段不能只依赖尚未运行的系统节拍。
 6. 通过 `hal_can()` 提供 [canp_ops_t](protocol_code/can_protocol.h)。检查帧长度、过滤、超时和接收队列的语义。当前板使用 CAN1，经典 CAN 默认 1 Mbit/s。
 7. 复用 FreeRTOS 的任务、互斥锁、队列、静态分配、任务统计和 1 ms 节拍配置。当前网络栈和应用仍使用 FreeRTOS API。更换 RTOS 或改变节拍时，需要另行适配任务和同步接口，核对 1 ms 轮询是否会被截断为零。
 
-本板的 `Config.gpio`、`clock_cfg.Sr5e1_clk`、`src-gen` 以及 StellarStudio 工程文件保留在生成工具原有位置。新平台可直接忽略这些文件，使用自己的引脚和时钟生成流程。原 `driver_code/spi_config.h` 的板级旧接口仍在，使用旧 `spi_protocol_*_array` 的外部代码需改用 [spi_protocol.h](protocol_code/spi_protocol.h) 中按逻辑端点传输的接口。
+本板的 `Config.gpio`、`clock_cfg.Sr5e1_clk`、`src-gen` 以及 StellarStudio 工程文件保留在生成工具原有位置。新平台可直接忽略这些文件，使用自己的引脚和时钟生成流程。SPI 的旧中间封装和数组包装接口已移除，器件统一使用 `hal_spi_*`。SR5E1E3 的寄存器、时钟、引脚和锁适配保留在 `driver_code/spi_config.c`。
 
 ## 替换器件
 
 - 在 [devices.mk](device_code/devices.mk) 选择文件和头文件目录，在 [devices.c](device_code/devices.c) 选择后端。应用只包含 [devices.h](device_code/devices.h)。新器件能使用现有硬件资源和接口时，改动集中在 `device_code`。
 - 替换网卡时实现 [t1s_ops_t](protocol_code/t1s_protocol.h)，返回不含 FCS 的以太网帧，最大帧长 1536 字节。网络任务启动后才执行复位和初始化。更换芯片时更新 MAC、PLCA 默认值和诊断实现。没有相应寄存器时，诊断接口返回 -1。Microchip 的芯片识别和校准逻辑随 LAN8651 放在 [oa_tc6](device_code/lan8651/oa_tc6/LICENSE-NOTE.md) 中。
 - 替换存储时保留容量和按地址读写接口。当前默认器件容量 32 KiB，地址 2 字节，每次最多传输 256 字节有效数据。更换型号需要检查容量、地址宽度、写使能、分页或忙等待要求。容量为零表示未启用或未就绪。原有 RDID 只用于打印，不能靠它判断芯片是否接好。
-- 新器件如果更换总线类型、占用新的引脚或需要额外中断，需同步更新板级资源。当前两个 SPI 端点各占一条总线，若改为共享控制器，板级实现须为整次事务加总线互斥，并在切换设备时重新应用模式和速率。
+- 新器件如果更换总线类型、占用新的引脚或需要额外中断，需同步更新板级资源。当前两个 SPI 设备各占一条总线，若改为共享控制器，应将设备挂载到同一个 `hal_spi_bus_t`。HAL 在整次消息期间持有该总线的锁，并在切换设备时应用所需模式和速率。
 
 ## 原板 SPI 和中断
 
@@ -55,8 +55,8 @@ make all BOARD=SR5E1E3 STELLAR_E_SDK_TOOLCHAIN_PATH=D:/toolchains/arm-gnu-10.3/b
 
 | 逻辑端点 | 控制器 | SCK / MISO / MOSI / CS | 额外引脚 | 目标上限 | 按 SDK 时钟树推算的 SCK |
 | --- | --- | --- | --- | --- | --- |
-| `SPI_PORT_NETWORK` | SPI4 | PG5 / PG6 / PG7 / PG8 | PI1 复位，PI0 EXTI0 | 15 MHz | 9.375 MHz |
-| `SPI_PORT_STORAGE` | SPI1 | PE7 / PE6 / PE5 / PE8 | 无 | 7.5 MHz | 4.6875 MHz |
+| LAN8651 网络设备 | SPI4 | PG5 / PG6 / PG7 / PG8 | PI1 复位，PI0 EXTI0 | 15 MHz | 9.375 MHz |
+| FRAM 存储设备 | SPI1 | PE7 / PE6 / PE5 / PE8 | 无 | 7.5 MHz | 4.6875 MHz |
 
 当前 SDK 的 `spi_dev_get_clock()` 对 SPI1、SPI4 返回 PCLK2，即 150 MHz。原先固定四分频和八分频对应 37.5 MHz 和 18.75 MHz。新驱动在可用的二次幂分频中选择满足上限的最快一档。目标上限沿用原注释中的预期速率，配置位于 `lan8651.h`、`spi_fram.h`，单次事务超时均为 20 ms。实际频率、器件允许的时钟及网络吞吐量需结合对应型号手册和实板测量确认。
 

@@ -3,47 +3,37 @@
  *
  * 通用 SPI FRAM 器件驱动 (标准指令集 WREN/READ/WRITE/RDID)
  * 兼容 FM25Vxx / MB85RSxx 等主流 SPI FRAM 换器件只改头文件配置区
- * 通过 SPI 协议层提交整条指令，底层管理片选
+ * 通过公共 SPI HAL 提交命令和数据，HAL 管理总线锁与片选
  */
 
 #include "spi_fram.h"
-#include "spi_protocol.h"
+#include "hal_board.h"
+#include "landtower_hal_spi.h"
 
-#include <string.h>
 #include <stdio.h>
 
 #define FRAM_HDR_LEN    (1 + FRAM_ADDR_BYTES)                               // 指令 + 地址
 
-static uint8_t fram_tx_buf[FRAM_HDR_LEN + FRAM_MAX_XFER];
-static uint8_t fram_rx_buf[FRAM_HDR_LEN + FRAM_MAX_XFER];
+static hal_spi_device_t *fram_spi;
 
 //-------------------------------------------------------------------------------------------------------------------
 // 函数简介     每次传输仅使用一次片选，写使能和写数据分开提交
 //-------------------------------------------------------------------------------------------------------------------
-static int fram_xfer (uint16_t len)
-{
-    return spi_protocol_transfer(SPI_PORT_STORAGE, fram_tx_buf, fram_rx_buf, len, FRAM_SPI_TIMEOUT_MS);
-}
-
+// 函数简介     地址按 MSB 先行填入命令头
 //-------------------------------------------------------------------------------------------------------------------
-// 函数简介     地址按 MSB 先行填入 tx_buf[1..]
-//-------------------------------------------------------------------------------------------------------------------
-static void fram_put_addr (uint32_t addr)
+static void fram_put_addr (uint8_t header[FRAM_HDR_LEN], uint32_t addr)
 {
     uint32_t i;
 
     for(i = 0; i < FRAM_ADDR_BYTES; i ++)
     {
-        fram_tx_buf[1 + i] = (uint8_t)(addr >> (8 * (FRAM_ADDR_BYTES - 1 - i)));
+        header[1 + i] = (uint8_t)(addr >> (8 * (FRAM_ADDR_BYTES - 1 - i)));
     }
 }
 
 static int fram_cmd_only (uint8_t cmd)
 {
-    memset(fram_tx_buf, 0, 1);
-    memset(fram_rx_buf, 0, 1);
-    fram_tx_buf[0] = cmd;
-    return fram_xfer(1);
+    return hal_spi_send(fram_spi, &cmd, sizeof(cmd), FRAM_SPI_TIMEOUT_MS);
 }
 
 //-------------------------------------------------------------------------------------------------------------------
@@ -51,18 +41,16 @@ static int fram_cmd_only (uint8_t cmd)
 //-------------------------------------------------------------------------------------------------------------------
 int fram_read_id (uint8_t id[FRAM_ID_LEN])
 {
+    const uint8_t cmd = FRAM_CMD_RDID;
     if(NULL == id)
     {
         return -1;
     }
-    memset(fram_tx_buf, 0, 1 + FRAM_ID_LEN);
-    memset(fram_rx_buf, 0, 1 + FRAM_ID_LEN);
-    fram_tx_buf[0] = FRAM_CMD_RDID;
-    if(0 != fram_xfer(1 + FRAM_ID_LEN))
+    if(0 != hal_spi_send_then_recv(fram_spi, &cmd, sizeof(cmd), id,
+                                   FRAM_ID_LEN, FRAM_SPI_TIMEOUT_MS))
     {
         return -1;
     }
-    memcpy(id, &fram_rx_buf[1], FRAM_ID_LEN);
     return 0;
 }
 
@@ -72,6 +60,7 @@ int fram_read_id (uint8_t id[FRAM_ID_LEN])
 int fram_read (uint32_t addr, uint8_t *buf, uint32_t len)
 {
     uint32_t n;
+    uint8_t header[FRAM_HDR_LEN];
 
     if((NULL == buf) || (0 == len) || (addr > FRAM_CAPACITY) || (len > (FRAM_CAPACITY - addr)))
     {
@@ -80,15 +69,13 @@ int fram_read (uint32_t addr, uint8_t *buf, uint32_t len)
     while(len)
     {
         n = (len > FRAM_MAX_XFER) ? FRAM_MAX_XFER : len;
-        memset(fram_tx_buf, 0, FRAM_HDR_LEN + n);
-        memset(fram_rx_buf, 0, FRAM_HDR_LEN + n);
-        fram_tx_buf[0] = FRAM_CMD_READ;
-        fram_put_addr(addr);
-        if(0 != fram_xfer((uint16_t)(FRAM_HDR_LEN + n)))
+        header[0] = FRAM_CMD_READ;
+        fram_put_addr(header, addr);
+        if(0 != hal_spi_send_then_recv(fram_spi, header, sizeof(header), buf,
+                                       n, FRAM_SPI_TIMEOUT_MS))
         {
             return -1;
         }
-        memcpy(buf, &fram_rx_buf[FRAM_HDR_LEN], n);
         addr += n;
         buf  += n;
         len  -= n;
@@ -102,6 +89,7 @@ int fram_read (uint32_t addr, uint8_t *buf, uint32_t len)
 int fram_write (uint32_t addr, const uint8_t *buf, uint32_t len)
 {
     uint32_t n;
+    uint8_t header[FRAM_HDR_LEN];
 
     if((NULL == buf) || (0 == len) || (addr > FRAM_CAPACITY) || (len > (FRAM_CAPACITY - addr)))
     {
@@ -114,12 +102,10 @@ int fram_write (uint32_t addr, const uint8_t *buf, uint32_t len)
         {
             return -1;
         }
-        memset(fram_tx_buf, 0, FRAM_HDR_LEN + n);
-        memset(fram_rx_buf, 0, FRAM_HDR_LEN + n);
-        fram_tx_buf[0] = FRAM_CMD_WRITE;
-        fram_put_addr(addr);
-        memcpy(&fram_tx_buf[FRAM_HDR_LEN], buf, n);
-        if(0 != fram_xfer((uint16_t)(FRAM_HDR_LEN + n)))
+        header[0] = FRAM_CMD_WRITE;
+        fram_put_addr(header, addr);
+        if(0 != hal_spi_send_then_send(fram_spi, header, sizeof(header), buf,
+                                       n, FRAM_SPI_TIMEOUT_MS))
         {
             return -1;
         }
@@ -142,8 +128,17 @@ int fram_init (void)
 {
     uint8_t id[FRAM_ID_LEN];
     uint32_t i;
+    const hal_spi_config_t spi_config =
+    {
+        .mode = HAL_SPI_MODE_0,
+        .role = HAL_SPI_ROLE_MASTER,
+        .data_width = 8,
+        .max_hz = FRAM_SPI_MAX_HZ
+    };
 
-    if((0 != spi_protocol_init(SPI_PORT_STORAGE, SPI_MODE0, FRAM_SPI_MAX_HZ)) ||
+    fram_spi = hal_spi_platform_device(HAL_SPI_PLATFORM_STORAGE);
+
+    if((0 != hal_spi_configure(fram_spi, &spi_config, FRAM_SPI_TIMEOUT_MS)) ||
        (0 != fram_read_id(id)))
     {
         return -1;

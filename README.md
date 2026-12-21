@@ -15,22 +15,23 @@
 
 ## 架构与目录
 
-工程按 **MCU 驱动、协议与公共接口、外设与应用** 三层组织。最上层把器件实现和应用任务拆成两个目录。表中的入口均对应当前工作树。
+工程由 MCU 驱动、共享 HAL、协议与公共接口、外设与应用组成。器件实现和应用任务分别放在独立目录。表中的入口均对应当前工作树。
 
 | 目录 | 职责 | 首先阅读 |
 | --- | --- | --- |
 | [driver_code](driver_code/README.md) | SR5E1E3 SDK、板级服务、控制器、IRQ、启动钩子与 FreeRTOS 平台配置 | [board.c](driver_code/board.c)、[board_pins.h](driver_code/board_pins.h) |
-| [protocol_code](protocol_code/README.md) | 平台无关的 HAL 声明、SPI 事务、CAN 帧、T1S 帧、UART 字节流、Data Flash 存储和 lwIP | [hal_board.h](protocol_code/hal_board.h)、[uart_protocol.h](protocol_code/uart_protocol.h)、[flash_storage.h](protocol_code/flash_storage.h) |
+| [../HAL](../HAL/landtower_hal_spi.h) | 共享 SPI 总线与设备配置、同步消息传输、互斥、片选及错误清理 | [landtower_hal_spi.h](../HAL/landtower_hal_spi.h)、[landtower_hal_spi.c](../HAL/landtower_hal_spi.c) |
+| [protocol_code](protocol_code/README.md) | 其他公共硬件接口声明、CAN 帧、T1S 帧、UART 字节流、Data Flash 存储和 lwIP | [hal_board.h](protocol_code/hal_board.h)、[uart_protocol.h](protocol_code/uart_protocol.h)、[flash_storage.h](protocol_code/flash_storage.h) |
 | [device_code](device_code/README.md) | 选择器件、实现 SPI FRAM 和 LAN8651、封装存储服务与网卡后端（含内部 Flash 后端） | [devices.h](device_code/devices.h)、[devices.c](device_code/devices.c) |
 | [user_code](user_code/README.md) | 任务管理、lwIP 网络接口、UDP 回显、串口和远程 CLI | [rtos_demo.c](user_code/rtos_demo.c)、[net_stack.c](user_code/net_stack.c) |
 | [src](src/main.c) | 固件入口，按依赖顺序组织初始化 | [main.c](src/main.c) |
 | [src-gen](src-gen/Config.h) | 板级引脚和时钟生成结果 | [Config.gpio](Config.gpio)、[clock_cfg.Sr5e1_clk](clock_cfg.Sr5e1_clk) |
 
-当前目录采用扁平布局。MCU 控制器驱动与板级配置同放在 `driver_code/`，HAL 声明直接放在 `protocol_code/`。应用初始化由 `src/main.c` 和 `user_code/rtos_demo.c` 分担。LAN8651 的 TC6 适配和厂商库位于 `device_code/lan8651/oa_tc6/`。
+MCU 控制器驱动与板级配置同放在 `driver_code/`。SPI 使用主仓 `../HAL/landtower_hal_spi.[ch]` 中的共享 HAL，其他公共硬件接口仍放在 `protocol_code/`。应用初始化由 `src/main.c` 和 `user_code/rtos_demo.c` 分担。LAN8651 的 TC6 适配和厂商库位于 `device_code/lan8651/oa_tc6/`。
 
 ### 代码怎样连接
 
-下图箭头表示运行时调用。SPI、CAN、T1S 的接口都由协议层定义，具体实现分别由平台或器件提供。
+下图箭头表示运行时调用。SPI 使用外层共享 HAL，CAN 和 T1S 的接口由协议层定义，硬件操作由平台提供。
 
 ```mermaid
 flowchart TD
@@ -46,17 +47,17 @@ flowchart TD
     DEV -->|"存储读写"| FRAM["fram_storage + spi_fram"]
     DEV -->|"WITH_FLASH=1"| FB["flash_backend 读-改-擦-写"]
     FB --> FLASH
-    LAN --> SPI["spi_protocol"]
+    LAN --> SPI["hal_spi 共享 HAL"]
     FRAM --> SPI
     LAN -->|"复位、IRQ、时间"| HAL
-    SPI -->|"spi_port_ops"| BSP["driver_code + SR5E1E3 SDK"]
+    SPI -->|"hal_spi_ops_t"| BSP["driver_code + SR5E1E3 SDK"]
     CAN -->|"canp_ops_t"| BSP
     UART -->|"uart_config"| BSP
     FLASH -->|"flash_config"| BSP
     HAL --> BSP
 ```
 
-后端选择分几处。SPI 在链接时由平台提供 `spi_port_ops`，CAN 由 `hal_can()` 选择控制器，T1S 由 `devices_net()` 选择 MAC-PHY，存储由 `WITH_FRAM`/`WITH_FLASH` 开关二选一。UART 与 Data Flash 服务同 `hal_board` 模式，接口在协议层声明、平台直接实现。切换芯片时，调用者继续使用原有的接口和数据结构。
+后端选择分几处。SPI 由平台注册 `hal_spi_bus_t` 并挂载 `hal_spi_device_t`，每设备保存独立配置，HAL 在总线锁内应用所需配置。CAN 由 `hal_can()` 选择控制器，T1S 由 `devices_net()` 选择 MAC-PHY，存储由 `WITH_FRAM`/`WITH_FLASH` 开关二选一。UART 与 Data Flash 服务同 `hal_board` 模式，接口在协议层声明、平台直接实现。切换芯片时，调用者继续使用原有的接口和数据结构。
 
 ### 初始化顺序
 
@@ -83,14 +84,14 @@ flowchart TD
 | 更换同类网卡或存储 | [外设指南](device_code/README.md)、[devices.c](device_code/devices.c) | 保留接口、初始化上下文、禁用时的返回值 |
 | 修改 IP、UDP 或 TCP 端口 | [net_stack.h](user_code/net_stack.h)、[cli_tcp.h](user_code/cli_tcp.h) | 网段、端口冲突、多板的 IP 和 MAC 唯一性 |
 | 添加任务或 CLI 命令 | [应用指南](user_code/README.md)、[cli.c](user_code/cli.c) | 处理函数、命令表、帮助、任务栈和阻塞时间 |
-| 扩展总线能力、共用一条 SPI | [协议指南](protocol_code/README.md)、[spi_config.c](driver_code/spi_config.c) | 新端点、互斥、切换配置和超时恢复 |
+| 扩展总线能力、共用一条 SPI | [SPI HAL](../HAL/landtower_hal_spi.h)、[spi_config.c](driver_code/spi_config.c) | 设备挂载、总线互斥、切换配置和超时恢复 |
 | 换 MCU 或 SDK | [移植指南](PORTING.md)、[platform.mk](driver_code/platform.mk) | 启动与链接、HAL 实现、FreeRTOS 移植及实板时序 |
 
 ## 新文件如何进入构建
 
-[Makefile](Makefile) 显式列出 `APP_SRCS`，并汇总 [protocol.mk](protocol_code/protocol.mk) 和 [devices.mk](device_code/devices.mk) 的源文件、包含路径和器件开关。[platform.mk](driver_code/platform.mk) 添加 `PLATFORM_SRCS`，接入 SDK 构建规则。**只把 C 文件复制到目录不会参与编译。**
+[Makefile](Makefile) 显式列出 `APP_SRCS`，并汇总 [protocol.mk](protocol_code/protocol.mk) 和 [devices.mk](device_code/devices.mk) 的源文件、包含路径和器件开关。[platform.mk](driver_code/platform.mk) 添加 `PLATFORM_SRCS` 和共享 SPI HAL 源码，接入 SDK 构建规则。构建时需要保留主仓 `HAL/` 与单板目录的相对位置。**只把 C 文件复制到目录不会参与编译。**
 
-平台按目标文件限制头文件搜索范围。应用使用公共协议和器件服务头，器件使用协议接口，驱动实现协议层声明的操作表。平台还会预包含 [FreeRTOSConfig.h](driver_code/FreeRTOSConfig.h)。如果新模块需要直接包含 `spi_private.h` 或访问 `RCC`，应把这部分操作放入平台实现。
+平台按目标文件限制头文件搜索范围。应用使用公共协议和器件服务头，SPI 器件使用共享 HAL 接口，驱动实现 HAL 操作表及其他公共硬件接口。平台还会预包含 [FreeRTOSConfig.h](driver_code/FreeRTOSConfig.h)。如果新模块需要直接包含 `spi_private.h` 或访问 `RCC`，应把这部分操作放入平台实现。
 
 维护时以现有硬件能力为边界。使用同类总线和已有信号的器件通常只需调整器件层。增加独立片选、控制器或 IRQ 需要配套的板级映射。当前 lwIP 移植、器件同步和任务调度都依赖 FreeRTOS，换内核时需同步适配这些部分。
 

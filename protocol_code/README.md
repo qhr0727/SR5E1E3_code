@@ -2,12 +2,12 @@
 
 [工程首页](../README.md) · [驱动实现](../driver_code/README.md) · [器件接入](../device_code/README.md) · [网络应用](../user_code/README.md) · [移植指南](../PORTING.md)
 
-本目录定义跨平台的数据类型、函数调用约定和后端接口，另包含 lwIP 及其 FreeRTOS 移植。读取接口时先确认**谁提供实现、何时选择实现**。SPI、CAN、T1S 的选择方式不同，UART 与 Data Flash 同板级服务由平台直接实现。
+本目录定义跨平台的数据类型、函数调用约定和后端接口，另包含 lwIP 及其 FreeRTOS 移植。读取接口时先确认**谁提供实现、何时选择实现**。SPI 已移到主仓共享 HAL，CAN 与 T1S 的选择方式见下表，UART 与 Data Flash 同板级服务由平台直接实现。
 
 | 能力 | 上层使用 | 实现与选择 |
 | --- | --- | --- |
 | 板级服务 | [hal_board.h](hal_board.h) | 平台在 [board.c](../driver_code/board.c) 中实现同名函数，链接时确定 |
-| SPI | [spi_protocol.h](spi_protocol.h) | [spi_port.h](spi_port.h) 声明唯一的 `spi_port_ops`，平台提供定义，调用方传入逻辑端点 |
+| SPI | [landtower_hal_spi.h](../../HAL/landtower_hal_spi.h) | 共享 HAL 管理总线和设备，平台提供 `hal_spi_ops_t`，每设备保存配置 |
 | CAN | [can_protocol.h](can_protocol.h) | 调用方经 `hal_can()` 获得 `canp_ops_t`，本板返回 [CAN1 操作表](../driver_code/can_config.c) |
 | 10BASE-T1S | [t1s_protocol.h](t1s_protocol.h) | [devices_net()](../device_code/devices.c) 提供 `t1s_ops_t`，器件实现网络帧和链路操作 |
 | UART 字节流 | [uart_protocol.h](uart_protocol.h) | 平台在 [uart_config.c](../driver_code/uart_config.c) 实现控制台端口，链接时确定 |
@@ -16,19 +16,23 @@
 
 ## SPI 事务
 
-[spi_protocol.c](spi_protocol.c) 校验端点、模式、频率、缓冲区、长度、超时和操作表，再调用平台后端。端点表示一组固定接线，当前支持 `SPI_PORT_NETWORK` 和 `SPI_PORT_STORAGE`。选择控制器和引脚见 [board_pins.h](../driver_code/board_pins.h)。
+SPI 的公共实现位于主仓 [landtower_hal_spi.c](../../HAL/landtower_hal_spi.c)，声明位于 [landtower_hal_spi.h](../../HAL/landtower_hal_spi.h)。本目录不再维护 SPI 中间封装。平台通过 `hal_spi_bus_register()` 注册物理总线，通过 `hal_spi_device_attach()` 挂载独立片选的设备。当前 LAN8651 使用 SPI4，FRAM 使用 SPI1，接线见 [board_pins.h](../driver_code/board_pins.h)。
 
 | 调用 | 约定 |
 | --- | --- |
-| `spi_protocol_init(port, mode, max_hz)` | Mode 0 至 3，MSB 先行。上层传频率上限，平台找不到合法分频时返回 -1 |
-| `spi_protocol_transfer(port, tx, rx, len, timeout_ms)` | 每帧 8 位，长度按字节计 |
-| `spi_protocol_transfer16(port, tx, rx, len, timeout_ms)` | 每帧 16 位，长度按 16 位字计，使用对齐的 `uint16_t` 缓冲 |
+| `hal_spi_configure(device, config, timeout_ms)` | 每设备保存 Mode、帧宽、位序、片选极性和频率上限，平台拒绝不支持的配置 |
+| `hal_spi_transfer(device, tx, rx, length, timeout_ms)` | 同步全双工，一次调用完成一个片选周期 |
+| `hal_spi_send()`、`hal_spi_recv()` | 单向同步传输，接收时发送零产生时钟 |
+| `hal_spi_send_then_recv()`、`hal_spi_send_then_send()` | 命令和数据分段传输，两段之间保持片选 |
+| `hal_spi_transfer_message()` | 在一次总线锁内按顺序执行消息链 |
 
-每次调用是一次同步事务，成功返回 0，失败返回 -1。长度和超时均需大于零。只读时传入空发送指针，控制器发送零产生时钟。只写时传入空接收指针，控制器丢弃返回值。两个指针不能同时为空。
+所有同步接口返回 0 表示成功，负错误码区分参数、不支持、忙、超时、硬件和状态错误。长度统一按字节计，16 位帧要求偶数字节和双字节对齐缓冲。空发送指针发送零，空接收指针丢弃数据。调用返回后可以复用缓冲区。
 
-**按片选划分事务。** 例如 FRAM 的写使能和写数据分两次调用。写数据时，操作码、地址和数据必须放在同一次传输里。读寄存器时也应把命令和占位字节放在同一缓冲区，从接收缓冲区的有效偏移取值。实际组帧见 [spi_fram.c](../device_code/fram/spi_fram.c)。
+HAL 在总线锁内应用设备配置，再控制片选并执行传输。`timeout_ms` 是锁等待和整条消息共享的时间预算。平台在错误返回前终止硬件对缓冲区的访问，HAL 清理片选、释放锁并让配置缓存失效。同步接口限任务上下文或启动阶段调用，启动阶段的硬件等待还受平台轮询次数上限保护。
 
-调用者负责串行化共享资源。现有存储互斥锁覆盖整次读写，TC6 有独立的互斥锁。两把锁无法保护同一个 SPI 控制器，若两端点共用控制器，应在板级后端统一仲裁。
+**按器件指令划分片选周期。** FRAM 的 WREN 与 WRITE 保持两个独立周期。WRITE 的操作码、地址和数据使用同一次事务，读取时可通过 `hal_spi_send_then_recv()` 在保持片选的情况下先发命令再收数据。实际调用见 [spi_fram.c](../device_code/fram/spi_fram.c)。
+
+存储服务仍用器件互斥锁保护整个读写操作，TC6 也保留协议状态互斥锁。共享控制器上的每个设备应挂到同一个 HAL 总线对象，由 HAL 统一保护配置切换和消息执行。首版不提供跨调用保持片选或异步传输。
 
 ## CAN 帧
 
@@ -96,6 +100,6 @@ int send_status(uint8_t status)
 ## 扩展与验证
 
 1. **沿用已有端点。** 新型号使用相同接线和总线语义时，在外设层完成命令封装。原板接线变化时只调整平台映射。
-2. **添加独立 SPI 端点。** 在 `spi_port_t` 的 `SPI_PORT_COUNT` 之前添加枚举，在 [spi_config.c](../driver_code/spi_config.c) 的 `wiring` 中补齐映射并核对时钟和片选。所有目标平台都需处理新增端点，缺少资源的后端应返回失败。
+2. **添加 SPI 设备。** 在 [spi_config.c](../driver_code/spi_config.c) 中补齐控制器和片选映射，通过共享 HAL 注册总线并挂载设备。同一控制器上的设备共用一个总线对象，器件驱动通过 `hal_spi_configure()` 设置各自的模式和频率上限。
 3. **新增协议或操作。** 在本目录定义数据类型、返回值、缓冲区所有权、超时单位和调用上下文。把新实现加入 `PROTOCOL_SRCS`，硬件实现留在平台层。扩展操作表时，一并处理缺失回调的情况。
 4. **核对隔离。** 检查协议目标的 `.d` 文件。允许平台预包含的 FreeRTOS 配置及内核头，协议源码应能脱离芯片私有头、具体器件和应用头进行编译。再按[移植指南](../PORTING.md)验证启用和禁用组合。

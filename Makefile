@@ -2,13 +2,21 @@
 PROJECTNAME := fireware
 PLATFORM_MK ?= driver_code/platform.mk
 
+COMMON_ROOT ?= $(abspath ..)
+vpath APP/%.c $(COMMON_ROOT)
+vpath BSP/%.c $(COMMON_ROOT)
+vpath HAL/%.c $(COMMON_ROOT)
+
+HAL_SRCS := HAL/landtower_hal_spi.c
+HAL_INCS := $(COMMON_ROOT)/HAL
+
 include protocol_code/protocol.mk
 include device_code/devices.mk
 
 APP_SRCS := src/main.c user_code/rtos_demo.c user_code/net_stack.c \
             user_code/cli.c user_code/cli_tcp.c
 
-PORTABLE_SRCS := $(PROTOCOL_SRCS) $(DEVICE_SRCS) $(APP_SRCS)
+PORTABLE_SRCS := $(HAL_SRCS) $(PROTOCOL_SRCS) $(DEVICE_SRCS) $(APP_SRCS)
 PORTABLE_INCS := $(PROTOCOL_INCS) $(DEVICE_INCS) user_code
 PORTABLE_DEFS := $(DEVICE_DEFS)
 

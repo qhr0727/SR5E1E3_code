@@ -41,7 +41,7 @@
 
 ### 初始化与重试
 
-1. 以 Mode 0 和 15 MHz 上限初始化 `SPI_PORT_NETWORK`。每次 SPI 事务的超时参数为 20 ms。
+1. 通过 `hal_spi_configure()` 为网络 SPI 设备设置 Mode 0、8 位帧和 15 MHz 上限。同步全双工回调直接调用 `hal_spi_transfer()`，每次 SPI 事务的超时参数为 20 ms。
 2. 创建 TC6 互斥锁、二值信号量和接收队列，再通过 `hal_net_io_init()` 注册中断回调。
 3. 复位有效 10 ms，释放后等待 100 ms。libtc6 执行软复位、器件识别、校准和 MAC、PLCA 配置。
 4. 每轮最多调用 5 次寄存器初始化，失败后延时 100 ms。整轮失败后，网络任务在约 1 秒的重试间隔内继续轮询串口。
@@ -70,7 +70,7 @@
 ## SPI FRAM
 
 [spi_fram.h](fram/spi_fram.h) 默认容量为 32 KiB，使用两字节地址，高字节先发。
-`SPI_PORT_STORAGE` 使用 Mode 0，时钟上限 7.5 MHz，每条指令的 SPI 超时参数为 20 ms。实际时钟由平台分频决定。
+FRAM SPI 设备使用外层 `hal_spi_*` 接口，配置为 Mode 0、8 位帧和 7.5 MHz 上限，每条指令的 SPI 超时参数为 20 ms。实际时钟由平台分频决定。
 
 - [spi_fram.c](fram/spi_fram.c) 拒绝空指针、零长度和越界访问。每块最多 256 字节有效数据，写入前单独发送一次 WREN，再用另一轮片选发送 WRITE。
 - [fram_storage.c](fram/fram_storage.c) 用互斥锁保护整次调用，包括所有分块。多任务访问请走 `devices_storage_*`，避免直接并发使用底层静态缓冲区。
@@ -93,7 +93,7 @@
 
 ## 换型号或接入新外设
 
-1. 确认硬件资源。现有 SPI 端点和辅助信号满足要求时，沿用[协议层接口](../protocol_code/README.md)。增加独立片选、总线或 IRQ 时，同步扩展公共接口和板级映射。
+1. 确认硬件资源。SPI 器件沿用[共享 SPI HAL](../../HAL/landtower_hal_spi.h)，其设备句柄保存独立配置。增加独立片选或控制器时，补齐板级设备挂载和总线映射，增加 IRQ 时同步配置辅助信号。
 2. 在本目录新增器件子目录，放置芯片操作和私有配置。更换网卡时实现 [t1s_ops_t](../protocol_code/t1s_protocol.h)，缺少对应诊断寄存器时让 `devices_plca_diag()` 返回 -1。
 3. 更换存储时核对地址宽度、写使能、页边界和忙等待要求。兼容现有指令的 FRAM 可先调整配置，其他器件需实现对应的读写时序。
 4. 在 `devices.mk` 中按开关更新 `DEVICE_SRCS`、`DEVICE_INCS` 和 `DEVICE_DEFS`。新增开关时一并更新 `BUILD_VARIANT`（当前为 `-net…-storage…-flash…` 三字段），让各组合使用独立的中间文件目录。

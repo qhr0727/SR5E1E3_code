@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "can_protocol.h"
+#include "landtower_hal_spi.h"
 
 typedef enum
 {
@@ -19,6 +20,18 @@ typedef enum
 
 void hal_board_init(void);
 const canp_ops_t *hal_can(void);
+
+typedef enum
+{
+    HAL_SPI_PLATFORM_STORAGE,
+    HAL_SPI_PLATFORM_NETWORK,
+    HAL_SPI_PLATFORM_COUNT
+} hal_spi_platform_endpoint_t;
+
+/* Board startup registers static SPI buses and devices before tasks start.
+ * The getter returns NULL if startup failed or the endpoint is invalid. */
+int hal_spi_platform_init(void);
+hal_spi_device_t *hal_spi_platform_device(hal_spi_platform_endpoint_t endpoint);
 void hal_led_set(hal_led_t led, uint8_t brightness);             /* 0..100 */
 uint32_t hal_console_read(uint8_t *buf, uint32_t len);           /* 非阻塞 返回实际字节数 */
 void hal_board_info(char *buf, size_t size);

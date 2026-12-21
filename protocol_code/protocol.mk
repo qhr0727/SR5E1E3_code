@@ -1,8 +1,7 @@
 # lwIP 的 sys_msleep 由 FreeRTOS 移植层提供，省略 core/sys.c 的默认实现。
-PROTOCOL_INCS := protocol_code protocol_code/lwip/port protocol_code/lwip/src/include
+PROTOCOL_INCS := protocol_code protocol_code/lwip/port protocol_code/lwip/src/include $(HAL_INCS)
 PROTOCOL_SRCS := \
 	protocol_code/t1s_protocol.c \
-	protocol_code/spi_protocol.c \
 	protocol_code/can_protocol.c \
 	protocol_code/lwip/port/sys_arch.c \
 	protocol_code/lwip/src/api/api_lib.c \

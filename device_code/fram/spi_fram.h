@@ -2,9 +2,9 @@
  * spi_fram.h
  *
  * 通用 SPI FRAM 器件驱动 (标准指令集 兼容 FM25Vxx / MB85RSxx 等主流器件)
- * 通过存储 SPI 端点收发整条指令，片选和引脚复用由板级驱动管理。
+ * 通过公共 SPI HAL 发送命令头和数据，两段传输之间保持片选。
  * FRAM 无页写限制 任意长度一次事务 写入即完成无需忙等待
- * 注意: 驱动内部使用静态缓冲 非线程安全 多任务访问请用同目录 fram_storage 接口
+ * 多任务访问请用同目录 fram_storage 接口，互斥锁覆盖 WREN 和 WRITE。
  */
 
 #ifndef DEVICE_CODE_FRAM_SPI_FRAM_H_
