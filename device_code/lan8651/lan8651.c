@@ -14,14 +14,16 @@
 #include "landtower_hal_spi.h"
 #include "oa_tc6_port.h"
 
-static hal_spi_device_t *lan8651_spi;
+static hal_spi_t *lan8651_spi;
 
 //-------------------------------------------------------------------------------------------------------------------
 // 函数简介     向 libtc6 提供同步全双工传输，一次调用对应一次片选
 //-------------------------------------------------------------------------------------------------------------------
 static int lan8651_spi_xfer (uint8_t *tx, uint8_t *rx, uint16_t len)
 {
-    return hal_spi_transfer(lan8651_spi, tx, rx, len, LAN8651_SPI_TIMEOUT_MS);
+    size_t transferred;
+    return hal_spi_transfer(lan8651_spi, tx, rx, len,
+                            pdMS_TO_TICKS(LAN8651_SPI_TIMEOUT_MS), &transferred);
 }
 
 static const oa_tc6_spi_ops_t lan8651_spi_ops =
@@ -45,15 +47,26 @@ int lan8651_init (const uint8_t mac[6], uint8_t plca_enable, uint8_t node_id, ui
         .mode = HAL_SPI_MODE_0,
         .role = HAL_SPI_ROLE_MASTER,
         .data_width = 8,
-        .max_hz = LAN8651_SPI_MAX_HZ
+        .max_hz = LAN8651_SPI_MAX_HZ,
+        .backend = HAL_SPI_BACKEND_AUTO,
+        .dummy_data = 0x00U,
+        .allow_sck_gap = true
     };
 
-    lan8651_spi = hal_spi_platform_device(HAL_SPI_PLATFORM_NETWORK);
+    if(NULL == mac) { return -1; }
+    if(NULL == lan8651_spi)
+    {
+        hal_spi_t *spi;
+        if((HAL_SPI_OK != hal_spi_open(HAL_SPI_PLATFORM_NETWORK, &spi)) ||
+           (HAL_SPI_OK != hal_spi_init(spi, &spi_config)))
+        {
+            return -1;
+        }
+        lan8651_spi = spi;
+    }
 
     /* 先建好中断信号量再使能 IRQ，回调只通知任务。 */
-    if((NULL == mac) ||
-       (0 != hal_spi_configure(lan8651_spi, &spi_config, LAN8651_SPI_TIMEOUT_MS)) ||
-       (0 != oa_tc6_port_init(&lan8651_spi_ops)) ||
+    if((0 != oa_tc6_port_init(&lan8651_spi_ops)) ||
        (0 != hal_net_io_init(oa_tc6_irq_notify)))
     {
         return -1;

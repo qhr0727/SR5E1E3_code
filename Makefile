@@ -2,7 +2,7 @@
 PROJECTNAME := fireware
 PLATFORM_MK ?= driver_code/platform.mk
 
-COMMON_ROOT ?= $(abspath ..)
+COMMON_ROOT ?= $(abspath ../..)
 vpath APP/%.c $(COMMON_ROOT)
 vpath BSP/%.c $(COMMON_ROOT)
 vpath HAL/%.c $(COMMON_ROOT)

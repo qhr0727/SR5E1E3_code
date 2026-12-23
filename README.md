@@ -19,15 +19,15 @@
 
 | 目录 | 职责 | 首先阅读 |
 | --- | --- | --- |
-| [driver_code](driver_code/README.md) | SR5E1E3 SDK、板级服务、控制器、IRQ、启动钩子与 FreeRTOS 平台配置 | [board.c](driver_code/board.c)、[board_pins.h](driver_code/board_pins.h) |
-| [../HAL](../HAL/landtower_hal_spi.h) | 共享 SPI 总线与设备配置、同步消息传输、互斥、片选及错误清理 | [landtower_hal_spi.h](../HAL/landtower_hal_spi.h)、[landtower_hal_spi.c](../HAL/landtower_hal_spi.c) |
+| [driver_code](driver_code/README.md) | SR5E1E3 SDK、板级服务、控制器、IRQ、启动钩子与 FreeRTOS 平台配置 | [board.c](driver_code/board.c)、[BSP pinmux](BSP/bsp_board_pinmux.h)、[BSP device map](BSP/bsp_board_devices.h) |
+| [共享 HAL](../../HAL/landtower_hal_spi.h) | SPI 设备句柄、同步消息传输、互斥、片选及错误清理 | [landtower_hal_spi.h](../../HAL/landtower_hal_spi.h)、[landtower_hal_spi.c](../../HAL/landtower_hal_spi.c) |
 | [protocol_code](protocol_code/README.md) | 其他公共硬件接口声明、CAN 帧、T1S 帧、UART 字节流、Data Flash 存储和 lwIP | [hal_board.h](protocol_code/hal_board.h)、[uart_protocol.h](protocol_code/uart_protocol.h)、[flash_storage.h](protocol_code/flash_storage.h) |
 | [device_code](device_code/README.md) | 选择器件、实现 SPI FRAM 和 LAN8651、封装存储服务与网卡后端（含内部 Flash 后端） | [devices.h](device_code/devices.h)、[devices.c](device_code/devices.c) |
 | [user_code](user_code/README.md) | 任务管理、lwIP 网络接口、UDP 回显、串口和远程 CLI | [rtos_demo.c](user_code/rtos_demo.c)、[net_stack.c](user_code/net_stack.c) |
 | [src](src/main.c) | 固件入口，按依赖顺序组织初始化 | [main.c](src/main.c) |
 | [src-gen](src-gen/Config.h) | 板级引脚和时钟生成结果 | [Config.gpio](Config.gpio)、[clock_cfg.Sr5e1_clk](clock_cfg.Sr5e1_clk) |
 
-MCU 控制器驱动与板级配置同放在 `driver_code/`。SPI 使用主仓 `../HAL/landtower_hal_spi.[ch]` 中的共享 HAL，其他公共硬件接口仍放在 `protocol_code/`。应用初始化由 `src/main.c` 和 `user_code/rtos_demo.c` 分担。LAN8651 的 TC6 适配和厂商库位于 `device_code/lan8651/oa_tc6/`。
+MCU 控制器驱动与板级配置位于 `driver_code/` 和 `BSP/`。SPI 使用主仓 `../../HAL/landtower_hal_spi.[ch]` 中的共享 HAL，BSP 端口负责控制器、引脚、片选和 DMA。其他公共硬件接口仍放在 `protocol_code/`。应用初始化由 `src/main.c` 和 `user_code/rtos_demo.c` 分担。LAN8651 的 TC6 适配和厂商库位于 `device_code/lan8651/oa_tc6/`。
 
 ### 代码怎样连接
 
@@ -50,14 +50,14 @@ flowchart TD
     LAN --> SPI["hal_spi 共享 HAL"]
     FRAM --> SPI
     LAN -->|"复位、IRQ、时间"| HAL
-    SPI -->|"hal_spi_ops_t"| BSP["driver_code + SR5E1E3 SDK"]
+    SPI -->|"bsp_spi_port"| BSP["BSP + SR5E1E3 SDK"]
     CAN -->|"canp_ops_t"| BSP
     UART -->|"uart_config"| BSP
     FLASH -->|"flash_config"| BSP
     HAL --> BSP
 ```
 
-后端选择分几处。SPI 由平台注册 `hal_spi_bus_t` 并挂载 `hal_spi_device_t`，每设备保存独立配置，HAL 在总线锁内应用所需配置。CAN 由 `hal_can()` 选择控制器，T1S 由 `devices_net()` 选择 MAC-PHY，存储由 `WITH_FRAM`/`WITH_FLASH` 开关二选一。UART 与 Data Flash 服务同 `hal_board` 模式，接口在协议层声明、平台直接实现。切换芯片时，调用者继续使用原有的接口和数据结构。
+后端选择分几处。SPI 器件通过 `hal_spi_open()` 获取逻辑设备并设置配置，HAL 通过 BSP 端口访问控制器、片选和 DMA。CAN 由 `hal_can()` 选择控制器，T1S 由 `devices_net()` 选择 MAC-PHY，存储由 `WITH_FRAM`/`WITH_FLASH` 开关二选一。UART 与 Data Flash 服务同 `hal_board` 模式，接口在协议层声明、平台直接实现。切换芯片时，调用者继续使用原有的接口和数据结构。
 
 ### 初始化顺序
 
@@ -78,20 +78,20 @@ flowchart TD
 | 打开或移除网卡、FRAM、Flash 存储 | [devices.mk](device_code/devices.mk) | `WITH_LAN8651`、`WITH_FRAM`、`WITH_FLASH`（存储二选一）、构建产物目录 |
 | 换串口实例或波特率 | [uart_config.c](driver_code/uart_config.c)、[uart_protocol.h](protocol_code/uart_protocol.h) | 控制台端口映射、标准波特率表、接收环大小 |
 | 调整 Data Flash 服务 | [flash_config.c](driver_code/flash_config.c)、[flash_storage.h](protocol_code/flash_storage.h) | 数据区基址与块布局、编程页对齐、事务锁 |
-| 换 SPI 引脚、片选或网络中断脚 | [board_pins.h](driver_code/board_pins.h)、[Config.gpio](Config.gpio) | 上电电平、复用号、EXTI 端口和旧功能占用 |
+| 换 SPI 引脚、片选或网络中断脚 | [BSP pinmux](BSP/bsp_board_pinmux.h)、[BSP device map](BSP/bsp_board_devices.h)、[Config.gpio](Config.gpio) | 上电电平、复用号、EXTI 端口和旧功能占用 |
 | 调整 SPI 速率 | [lan8651.h](device_code/lan8651/lan8651.h)、[spi_fram.h](device_code/fram/spi_fram.h) | 器件给出频率上限，驱动按时钟树选择分频，实测 SCK |
 | 改 CAN 波特率或过滤器 | [main.c](src/main.c)、[can_config.c](driver_code/can_config.c) | 初始化参数、原有全通过滤器、对端速率 |
 | 更换同类网卡或存储 | [外设指南](device_code/README.md)、[devices.c](device_code/devices.c) | 保留接口、初始化上下文、禁用时的返回值 |
 | 修改 IP、UDP 或 TCP 端口 | [net_stack.h](user_code/net_stack.h)、[cli_tcp.h](user_code/cli_tcp.h) | 网段、端口冲突、多板的 IP 和 MAC 唯一性 |
 | 添加任务或 CLI 命令 | [应用指南](user_code/README.md)、[cli.c](user_code/cli.c) | 处理函数、命令表、帮助、任务栈和阻塞时间 |
-| 扩展总线能力、共用一条 SPI | [SPI HAL](../HAL/landtower_hal_spi.h)、[spi_config.c](driver_code/spi_config.c) | 设备挂载、总线互斥、切换配置和超时恢复 |
+| 扩展总线能力、共用一条 SPI | [SPI HAL](../../HAL/landtower_hal_spi.h)、[BSP port](BSP/bsp_spi_port.c)、[device map](BSP/bsp_board_devices.h) | 逻辑设备映射、控制器锁、切换配置和超时恢复 |
 | 换 MCU 或 SDK | [移植指南](PORTING.md)、[platform.mk](driver_code/platform.mk) | 启动与链接、HAL 实现、FreeRTOS 移植及实板时序 |
 
 ## 新文件如何进入构建
 
 [Makefile](Makefile) 显式列出 `APP_SRCS`，并汇总 [protocol.mk](protocol_code/protocol.mk) 和 [devices.mk](device_code/devices.mk) 的源文件、包含路径和器件开关。[platform.mk](driver_code/platform.mk) 添加 `PLATFORM_SRCS` 和共享 SPI HAL 源码，接入 SDK 构建规则。构建时需要保留主仓 `HAL/` 与单板目录的相对位置。**只把 C 文件复制到目录不会参与编译。**
 
-平台按目标文件限制头文件搜索范围。应用使用公共协议和器件服务头，SPI 器件使用共享 HAL 接口，驱动实现 HAL 操作表及其他公共硬件接口。平台还会预包含 [FreeRTOSConfig.h](driver_code/FreeRTOSConfig.h)。如果新模块需要直接包含 `spi_private.h` 或访问 `RCC`，应把这部分操作放入平台实现。
+平台按目标文件限制头文件搜索范围。应用使用公共协议和器件服务头，SPI 器件使用共享 HAL 接口，BSP 实现负责硬件访问。平台还会预包含 [FreeRTOSConfig.h](driver_code/FreeRTOSConfig.h)。如果新模块需要直接包含 `spi_private.h` 或访问 `RCC`，应把这部分操作放入平台实现。
 
 维护时以现有硬件能力为边界。使用同类总线和已有信号的器件通常只需调整器件层。增加独立片选、控制器或 IRQ 需要配套的板级映射。当前 lwIP 移植、器件同步和任务调度都依赖 FreeRTOS，换内核时需同步适配这些部分。
 

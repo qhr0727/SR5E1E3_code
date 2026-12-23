@@ -14,7 +14,7 @@
 
 #define FRAM_HDR_LEN    (1 + FRAM_ADDR_BYTES)                               // 指令 + 地址
 
-static hal_spi_device_t *fram_spi;
+static hal_spi_t *fram_spi;
 
 //-------------------------------------------------------------------------------------------------------------------
 // 函数简介     每次传输仅使用一次片选，写使能和写数据分开提交
@@ -31,11 +31,6 @@ static void fram_put_addr (uint8_t header[FRAM_HDR_LEN], uint32_t addr)
     }
 }
 
-static int fram_cmd_only (uint8_t cmd)
-{
-    return hal_spi_send(fram_spi, &cmd, sizeof(cmd), FRAM_SPI_TIMEOUT_MS);
-}
-
 //-------------------------------------------------------------------------------------------------------------------
 // 函数简介     读器件 ID 不同厂商长度不同 统一读 FRAM_ID_LEN 字节
 //-------------------------------------------------------------------------------------------------------------------
@@ -47,7 +42,7 @@ int fram_read_id (uint8_t id[FRAM_ID_LEN])
         return -1;
     }
     if(0 != hal_spi_send_then_recv(fram_spi, &cmd, sizeof(cmd), id,
-                                   FRAM_ID_LEN, FRAM_SPI_TIMEOUT_MS))
+                                   FRAM_ID_LEN, pdMS_TO_TICKS(FRAM_SPI_TIMEOUT_MS)))
     {
         return -1;
     }
@@ -72,7 +67,7 @@ int fram_read (uint32_t addr, uint8_t *buf, uint32_t len)
         header[0] = FRAM_CMD_READ;
         fram_put_addr(header, addr);
         if(0 != hal_spi_send_then_recv(fram_spi, header, sizeof(header), buf,
-                                       n, FRAM_SPI_TIMEOUT_MS))
+                                       n, pdMS_TO_TICKS(FRAM_SPI_TIMEOUT_MS)))
         {
             return -1;
         }
@@ -90,6 +85,16 @@ int fram_write (uint32_t addr, const uint8_t *buf, uint32_t len)
 {
     uint32_t n;
     uint8_t header[FRAM_HDR_LEN];
+    const uint8_t wren = FRAM_CMD_WREN;
+    /* WREN 和 WRITE 需要两个片选周期，期间不能让其他写操作插入。 */
+    hal_spi_message_t data = { .cs_release = true };
+    hal_spi_message_t command = {
+        .send_buf = header, .length = sizeof(header), .cs_take = true, .next = &data
+    };
+    hal_spi_message_t enable = {
+        .send_buf = &wren, .length = sizeof(wren), .cs_take = true,
+        .cs_release = true, .next = &command
+    };
 
     if((NULL == buf) || (0 == len) || (addr > FRAM_CAPACITY) || (len > (FRAM_CAPACITY - addr)))
     {
@@ -98,14 +103,12 @@ int fram_write (uint32_t addr, const uint8_t *buf, uint32_t len)
     while(len)
     {
         n = (len > FRAM_MAX_XFER) ? FRAM_MAX_XFER : len;
-        if(0 != fram_cmd_only(FRAM_CMD_WREN))
-        {
-            return -1;
-        }
         header[0] = FRAM_CMD_WRITE;
         fram_put_addr(header, addr);
-        if(0 != hal_spi_send_then_send(fram_spi, header, sizeof(header), buf,
-                                       n, FRAM_SPI_TIMEOUT_MS))
+        data.send_buf = buf;
+        data.length = n;
+        if(HAL_SPI_OK != hal_spi_transfer_message(fram_spi, &enable,
+                                                   pdMS_TO_TICKS(FRAM_SPI_TIMEOUT_MS), NULL))
         {
             return -1;
         }
@@ -133,13 +136,24 @@ int fram_init (void)
         .mode = HAL_SPI_MODE_0,
         .role = HAL_SPI_ROLE_MASTER,
         .data_width = 8,
-        .max_hz = FRAM_SPI_MAX_HZ
+        .max_hz = FRAM_SPI_MAX_HZ,
+        .backend = HAL_SPI_BACKEND_POLLING,
+        .dummy_data = 0x00U,
+        .allow_sck_gap = true
     };
 
-    fram_spi = hal_spi_platform_device(HAL_SPI_PLATFORM_STORAGE);
+    if(NULL == fram_spi)
+    {
+        hal_spi_t *spi;
+        if((HAL_SPI_OK != hal_spi_open(HAL_SPI_PLATFORM_STORAGE, &spi)) ||
+           (HAL_SPI_OK != hal_spi_init(spi, &spi_config)))
+        {
+            return -1;
+        }
+        fram_spi = spi;
+    }
 
-    if((0 != hal_spi_configure(fram_spi, &spi_config, FRAM_SPI_TIMEOUT_MS)) ||
-       (0 != fram_read_id(id)))
+    if(0 != fram_read_id(id))
     {
         return -1;
     }

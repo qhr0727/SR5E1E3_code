@@ -3,14 +3,14 @@
 [工程首页](../README.md) · [构建与移植指南](../PORTING.md)
 
 本目录负责把逻辑端口和板级服务映射到 SR5E1E3 的控制器、引脚和中断。
-换接线先查 [board_pins.h](board_pins.h) 和生成的 [Config.h](../src-gen/Config.h)，换 MCU 从 [platform.mk](platform.mk) 入手。
+换接线先查 [BSP board pinmux](../BSP/bsp_board_pinmux.h)、[BSP device map](../BSP/bsp_board_devices.h) 和生成的 [Config.h](../src-gen/Config.h)，换 MCU 从 [platform.mk](platform.mk) 入手。
 
 ## 接口与实现
 
 | 上层使用的接口 | 本层实现 | 主要职责 |
 | --- | --- | --- |
 | [hal_board.h](../protocol_code/hal_board.h) | [board.c](board.c) | 板级初始化、LED、控制台、时间、复位、网络辅助引脚和 CAN 后端选择 |
-| [共享 SPI HAL](../../HAL/landtower_hal_spi.h) | [spi_config.c](spi_config.c) | 注册总线和设备，提供 `hal_spi_ops_t`，实现分频、帧宽、片选、总线锁和超时恢复 |
+| [共享 SPI HAL](../../HAL/landtower_hal_spi.h) | [BSP/bsp_spi_port.c](../BSP/bsp_spi_port.c) | 由设备映射选择实例和 CS，由 pinmux 资源表提供 SCK/MISO/MOSI，提供分频、帧宽、片选、DMA 和超时恢复 |
 | [can_protocol.h](../protocol_code/can_protocol.h) | [can_config.c](can_config.c) | 实现 `canp_can1_ops`，转换 CAN 帧、设置过滤器、处理中断和队列 |
 | [uart_protocol.h](../protocol_code/uart_protocol.h) | [uart_config.c](uart_config.c) | 实现控制台端口：SDK 缓冲接收环 + 临界区排空计数，轮询发送，`_write`/`_sbrk` 重定向，保留 `debug_uart_*` 兼容层 |
 | [flash_storage.h](../protocol_code/flash_storage.h) | [flash_config.c](flash_config.c) | 实现 Data Flash 服务：解锁、页合并暂存编程、块擦除、递归事务锁 |
@@ -38,9 +38,9 @@ SDK 私有头、外设实例指针和寄存器访问都留在本层。
 | 数据存储 | 片内 Data Flash | 0x08F00000，64KB | 4×16KB 块，16 字节编程页，启动时解锁 |
 | 三色灯 | TIM3 通道 1 至 3 | PG14 红，PG15 绿，PH0 蓝 | 亮度 0 至 100，启动时全灭 |
 | CAN | CAN1 | PA4 接收，PA5 发送 | 经典 CAN，1 Mbit/s，IRQ 优先级 4 |
-| 网络端口 | SPI4，AF5 | PG5 SCK，PG6 MISO，PG7 MOSI，PG8 CS | 默认启用，低电平片选 |
+| 网络端口 | SPI4，AF5（可切 SPI2） | SPI4 为 PG5/PG6/PG7，SPI2 为 PG11/PF2/PF3，PG8 为设备 CS | 由 `LANDTOWER_NET_SPI_INSTANCE` 选择 |
 | 网络辅助信号 | GPIO，EXTI0 | PI1 复位输出，PI0 中断输入 | 低电平复位，下降沿中断，优先级 6 |
-| 存储端口 | SPI1，AF5 | PE7 SCK，PE6 MISO，PE5 MOSI，PE8 CS | 默认关闭，低电平片选 |
+| 存储端口 | SPI1，AF5 | PE7 SCK，PE6 MISO，PE5 MOSI，PE8 为设备 CS | 由 `BSP_SPI1_INSTANCE_ENABLE` 和设备配置选择 |
 
 **注意上电和运行时的引脚复用。** [Config.gpio](../Config.gpio) 生成的初始配置将 PG6 用作 LCD 复位、PG8 用作编码器片选、PI0 和 PI1 用作电机指示灯、PE8 用作软件 I²C 数据线。
 端口初始化会改写相应引脚。接入新板时要确认上电到端口初始化之间的电平，也要排查旧功能与新器件是否在电气上共用这些管脚。
@@ -60,7 +60,7 @@ SDK 私有头、外设实例指针和寄存器访问都留在本层。
 
 ## 调整资源
 
-1. **调整引脚或控制器。** 网络和存储修改 [board_pins.h](board_pins.h)，核对端口号、复用号及 EXTI 线路。串口实例和速率见 [uart_config.c](uart_config.c)。切换 CAN 控制器需同步更新 [can_config.c](can_config.c) 及 `hal_can()` 的选择。
+1. **调整引脚或控制器。** 先在 BSP pinmux 资源表登记物理实例引脚，再在 BSP device map 选择设备使用的控制器和 CS/IRQ/RESET。通过 `BSP_SPIx_INSTANCE_ENABLE`、`BSP_CANx_INSTANCE_ENABLE`、`BSP_UARTx_INSTANCE_ENABLE` 使能实例。不要在 LAN8651、FRAM 等设备驱动中定义 SCK/MISO/MOSI。
 2. **检查生成配置。** 通过 StellarStudio 更新 [Config.gpio](../Config.gpio) 或 [时钟配置](../clock_cfg.Sr5e1_clk)，重新生成并核对 [引脚](../src-gen/Config.h) 和 [时钟树](../src-gen/sr5e1/clock.h)。手工修改生成文件可能在下次生成时丢失。
 3. **核对中断优先级。** 当前 FreeRTOS 配置允许数值为 4 至 15 的中断使用相应的 `FromISR` 接口。UART3 的优先级为 4（任务侧临界区可屏蔽，保护接收环的排空与指针推进），HRTIM1 配置为 3，其回调中应避免调用内核 API。
 4. **验证实际速率。** SPI 驱动读取控制器输入时钟，选择同时满足器件和控制器上限的最快二次幂分频。当前 SPI1 和 SPI4 使用 PCLK2。推算频率见 [移植指南](../PORTING.md)，改动后用逻辑分析仪核对。

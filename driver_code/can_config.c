@@ -9,6 +9,7 @@
 
 #include <string.h>
 #include "can_config.h"
+#include "bsp_board_pinmux.h"
 
 #include "FreeRTOS.h"
 #include "queue.h"
@@ -67,6 +68,12 @@ static void canp_apply_config (void)
 
 static int canp_can1_init (uint32_t bitrate)
 {
+    if(!bsp_board_can_instance_enabled(0U))
+    {
+        (void)bitrate;
+        return -1;
+    }
+    bsp_board_enable_can1_pins();
     if(0 != bitrate)
     {
         canp_bitrate = bitrate;

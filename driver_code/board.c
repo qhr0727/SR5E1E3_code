@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <test_env.h>
 #include <osal.h>
-#include "board_pins.h"
+#include "bsp_board_devices.h"
 #include "uart_protocol.h"
 #include "system_init.h"
 #include "can_config.h"
@@ -16,10 +16,6 @@ void hal_board_init(void)
                                TEST_INIT_IRQ | TEST_INIT_OSAL));
     uart_protocol_init(UART_PORT_CONSOLE, 0U);
     system_rgb_pwm_init();
-    if (hal_spi_platform_init() != 0)
-    {
-        printf("[BOOT] SPI bus registration failed\r\n");
-    }
 }
 
 const canp_ops_t *hal_can(void)
@@ -83,18 +79,18 @@ int hal_net_io_init(void (*on_irq)(void))
         return -1;
     }
 
-    gpio_set_pin_mode(NET_RESET_PIN, GPIO_MODE_MODER_OUTPUT | GPIO_MODE_OTYPER_PUSHPULL |
+    gpio_set_pin_mode(BSP_NETWORK_RESET_PIN, GPIO_MODE_MODER_OUTPUT | GPIO_MODE_OTYPER_PUSHPULL |
                       GPIO_MODE_OSPEEDR_VERYHIGH | GPIO_MODE_PUPDR_FLOATING |
                       GPIO_MODE_IHYSTR_CMOS | GPIO_MODE_TRIGENR_IN_DISABLED |
                       GPIO_MODE_SAFESELR_DISABLED | GPIO_MODE_SAFEVALR_LOW);
     hal_net_reset(false);
 
-    gpio_set_pin_mode(NET_IRQ_PIN, GPIO_MODE_MODER_INPUT | GPIO_MODE_PUPDR_PULLUP |
+    gpio_set_pin_mode(BSP_NETWORK_IRQ_PIN, GPIO_MODE_MODER_INPUT | GPIO_MODE_PUPDR_PULLUP |
                       GPIO_MODE_IHYSTR_CMOS | GPIO_MODE_TRIGENR_IN_ENABLED |
                       GPIO_MODE_SAFESELR_DISABLED | GPIO_MODE_SAFEVALR_LOW);
-    exti_set_line(NET_IRQ_LINE, EXTI_MODE_INTERRUPT, EXTI_TRIGGER_FALLING);
-    exti_set_port(NET_IRQ_LINE, NET_IRQ_PORT);
-    exti_set_irq(NET_IRQ_LINE, NET_IRQ_PRIORITY, on_irq);
+    exti_set_line(BSP_NETWORK_IRQ_LINE, EXTI_MODE_INTERRUPT, EXTI_TRIGGER_FALLING);
+    exti_set_port(BSP_NETWORK_IRQ_LINE, BSP_NETWORK_IRQ_PORT);
+    exti_set_irq(BSP_NETWORK_IRQ_LINE, BSP_NETWORK_IRQ_PRIORITY, on_irq);
     return 0;
 }
 
@@ -102,15 +98,15 @@ void hal_net_reset(bool asserted)
 {
     if (asserted)
     {
-        gpio_clear_pin(NET_RESET_PIN);
+        gpio_clear_pin(BSP_NETWORK_RESET_PIN);
     }
     else
     {
-        gpio_set_pin(NET_RESET_PIN);
+        gpio_set_pin(BSP_NETWORK_RESET_PIN);
     }
 }
 
 bool hal_net_irq_level(void)
 {
-    return gpio_read_pin(NET_IRQ_PIN) != 0U;
+    return gpio_read_pin(BSP_NETWORK_IRQ_PIN) != 0U;
 }

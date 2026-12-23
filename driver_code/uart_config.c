@@ -30,6 +30,7 @@
 
 #include "hal_board.h"
 #include "common_typedef.h"
+#include "bsp_board_pinmux.h"
 
 /*------------------------------------------------------------------*/
 /* 控制台后端配置与状态                                              */
@@ -156,6 +157,14 @@ int uart_protocol_init (uart_port_t port, uint32_t baudrate)
 {
     uart_driver_t *udp = CONSOLE_UART;
     uart_baud_t baud;
+
+    if(!bsp_board_uart_instance_enabled(0U))
+    {
+        (void)port;
+        (void)baudrate;
+        return -1;
+    }
+    bsp_board_enable_uart3_pins();
 
     if(UART_PORT_CONSOLE != port)
     {

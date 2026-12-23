@@ -78,6 +78,7 @@ extern uint32_t SystemCoreClock;                                                
 #define INCLUDE_vTaskDelay                      1
 #define INCLUDE_eTaskGetState                   1
 #define INCLUDE_xTimerPendFunctionCall          1
+#define INCLUDE_xSemaphoreGetMutexHolder        1                               // SPI HAL 校验控制器锁的持有任务
 
 /*-----------------------------------------------------------
  * Cortex-M 中断优先级配置

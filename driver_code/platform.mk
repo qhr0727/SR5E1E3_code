@@ -43,6 +43,32 @@ BUILD_DRIVERS_SPI              := 1
 BUILD_DRIVERS_CAN              := 1
 BUILD_DRIVERS_FLASH            := 1
 
+# Board-level peripheral instance ownership. Override any switch on the make
+# command line. Signal pins are described by BSP/bsp_board_pinmux.h. Device
+# endpoints select an instance and their own CS/IRQ/reset pins separately.
+LANDTOWER_NET_SPI_INSTANCE ?= 4
+BSP_SPI1_INSTANCE_ENABLE ?= 1
+BSP_SPI2_INSTANCE_ENABLE ?= $(if $(filter 2,$(LANDTOWER_NET_SPI_INSTANCE)),1,0)
+BSP_SPI3_INSTANCE_ENABLE ?= 0
+BSP_SPI4_INSTANCE_ENABLE ?= $(if $(filter 4,$(LANDTOWER_NET_SPI_INSTANCE)),1,0)
+BSP_CAN1_INSTANCE_ENABLE ?= 1
+BSP_UART3_INSTANCE_ENABLE ?= 1
+BSP_SPI1_DMA_ENABLE ?= 0
+BSP_SPI2_DMA_ENABLE ?= $(if $(filter 2,$(LANDTOWER_NET_SPI_INSTANCE)),1,0)
+BSP_SPI3_DMA_ENABLE ?= 0
+BSP_SPI4_DMA_ENABLE ?= $(if $(filter 4,$(LANDTOWER_NET_SPI_INSTANCE)),1,0)
+C_OPTS += -DBSP_SPI1_DMA_ENABLE=$(BSP_SPI1_DMA_ENABLE)U \
+	-DLANDTOWER_NET_SPI_INSTANCE=$(LANDTOWER_NET_SPI_INSTANCE)U \
+	-DBSP_SPI1_INSTANCE_ENABLE=$(BSP_SPI1_INSTANCE_ENABLE)U \
+	-DBSP_SPI2_INSTANCE_ENABLE=$(BSP_SPI2_INSTANCE_ENABLE)U \
+	-DBSP_SPI3_INSTANCE_ENABLE=$(BSP_SPI3_INSTANCE_ENABLE)U \
+	-DBSP_SPI4_INSTANCE_ENABLE=$(BSP_SPI4_INSTANCE_ENABLE)U \
+	-DBSP_CAN1_INSTANCE_ENABLE=$(BSP_CAN1_INSTANCE_ENABLE)U \
+	-DBSP_UART3_INSTANCE_ENABLE=$(BSP_UART3_INSTANCE_ENABLE)U \
+	-DBSP_SPI2_DMA_ENABLE=$(BSP_SPI2_DMA_ENABLE)U \
+	-DBSP_SPI3_DMA_ENABLE=$(BSP_SPI3_DMA_ENABLE)U \
+	-DBSP_SPI4_DMA_ENABLE=$(BSP_SPI4_DMA_ENABLE)U
+
 BUILD_DRIVERS_TIM              := 1
 BUILD_DRIVERS_HRTIM            := 1
 BUILD_DRIVERS_TIM_TS           := 1
@@ -57,12 +83,13 @@ PLATFORM_SRCS := driver_code/board.c driver_code/system_boot.c \
 	driver_code/sradc_sample.c \
 	driver_code/timts_pit.c \
 	driver_code/system_init.c \
-	driver_code/spi_config.c \
 	driver_code/can_config.c \
-	driver_code/motor_exti_config.c
+	driver_code/motor_exti_config.c \
+	BSP/bsp_spi_port.c
 
 C_SRCS += $(PLATFORM_SRCS) $(PORTABLE_SRCS)
-C_INCS += src-gen src-gen/sr5e1 driver_code protocol_code $(HAL_INCS)
+# BSP 目录对 HAL 实现可见：landtower_hal_spi.c 包含 BSP 提供的 bsp_spi_port.h。
+C_INCS += src-gen src-gen/sr5e1 driver_code protocol_code BSP $(HAL_INCS)
 # SDK FreeRTOS.h 优先引用自身目录下的默认配置，预包含项目配置覆盖其默认值。
 C_OPTS += -include driver_code/FreeRTOSConfig.h
 LIBS = -lm
