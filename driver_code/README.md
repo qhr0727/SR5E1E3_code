@@ -12,12 +12,12 @@
 | [hal_board.h](../protocol_code/hal_board.h) | [board.c](board.c) | 板级初始化、LED、控制台、时间、复位、网络辅助引脚和 CAN 后端选择 |
 | [共享 SPI HAL](../../HAL/landtower_hal_spi.h) | [BSP/bsp_spi_port.c](../BSP/bsp_spi_port.c) | 由设备映射选择实例和 CS，由 pinmux 资源表提供 SCK/MISO/MOSI，提供分频、帧宽、片选、DMA 和超时恢复 |
 | [can_protocol.h](../protocol_code/can_protocol.h) | [can_config.c](can_config.c) | 实现 `canp_can1_ops`，转换 CAN 帧、设置过滤器、处理中断和队列 |
-| [uart_protocol.h](../protocol_code/uart_protocol.h) | [uart_config.c](uart_config.c) | 实现控制台端口：SDK 缓冲接收环 + 临界区排空计数，轮询发送，`_write`/`_sbrk` 重定向，保留 `debug_uart_*` 兼容层 |
+| [uart_protocol.h](../protocol_code/uart_protocol.h) | [uart_config.c](uart_config.c) | 实现控制台端口：父仓 UART Driver 收发、`_write`/`_sbrk` 重定向 |
 | [flash_storage.h](../protocol_code/flash_storage.h) | [flash_config.c](flash_config.c) | 实现 Data Flash 服务：解锁、页合并暂存编程、块擦除、递归事务锁 |
 | 标准输出和控制台输入 | [uart_config.c](uart_config.c) | 通过 `_write` 重定向输出，接收中断填充 256 字节环形缓冲 |
 | 启动与调度 | [system_boot.c](system_boot.c)、[FreeRTOSConfig.h](FreeRTOSConfig.h) | 暖复位处理、系统节拍、堆和中断优先级配置 |
 
-[driver_headfile.h](driver_headfile.h) 仅供平台内部使用。器件代码通过 [landtower_hal_spi.h](../../HAL/landtower_hal_spi.h) 的 `hal_spi_*` 发起事务。
+器件代码通过 [landtower_hal_spi.h](../../HAL/landtower_hal_spi.h) 的 `hal_spi_*` 发起事务。
 SDK 私有头、外设实例指针和寄存器访问都留在本层。
 
 ## 从复位到任务运行

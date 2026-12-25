@@ -8,10 +8,8 @@
 #ifndef DRIVER_CODE_CAN_CONFIG_H_
 #define DRIVER_CODE_CAN_CONFIG_H_
 
-#include <platform.h>
-#include <irq.h>
-#include <can.h>
-
+#include <stdbool.h>
+#include <stdint.h>
 #include "can_protocol.h"
 
 extern const canp_ops_t canp_can1_ops;                          // CAN1 后端操作表 调用处选型用

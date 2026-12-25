@@ -97,4 +97,4 @@ flowchart TD
 
 ## 交付前检查
 
-按 [PORTING.md](PORTING.md) 构建并核对外设开关组合，再按涉及的硬件完成实板检查。发布前请核对 [ST 示例声明](src/main.c)、[lwIP 许可说明](protocol_code/lwip/LICENSE-NOTE.md)、[Microchip 库说明](device_code/lan8651/oa_tc6/LICENSE-NOTE.md) 和 [逐飞代码声明](driver_code/common_typedef.h)。
+按 [PORTING.md](PORTING.md) 构建并核对外设开关组合，再按涉及的硬件完成实板检查。发布前请核对 [ST 示例声明](src/main.c)、[lwIP 许可说明](protocol_code/lwip/LICENSE-NOTE.md) 和 [Microchip 库说明](device_code/lan8651/oa_tc6/LICENSE-NOTE.md)。

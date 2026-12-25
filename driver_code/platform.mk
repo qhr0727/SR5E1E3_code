@@ -37,10 +37,14 @@ BUILD_DRIVERS_EXTI             := 1
 BUILD_DRIVERS_SARADC           := 1
 BUILD_DRIVERS_CORDIC           := 1
 
+# UART and CAN are supplied by the parent PORT. The SDK DMA module remains
+# enabled for the existing SPI/TIM services. Parent UART DMA is unallocated on
+# this Board, so sr5e1_dma_stub.c supplies the public HAL boundary without a
+# second DMA vector table.
 BUILD_DRIVERS_DMA              := 1
-BUILD_DRIVERS_UART             := 1
+BUILD_DRIVERS_UART             := 0
 BUILD_DRIVERS_SPI              := 1
-BUILD_DRIVERS_CAN              := 1
+BUILD_DRIVERS_CAN              := 0
 BUILD_DRIVERS_FLASH            := 1
 
 # Board-level peripheral instance ownership. Override any switch on the make
@@ -78,6 +82,7 @@ TARGET_BUILD_DIR := $(TARGET_BUILD_DIR)$(BUILD_VARIANT)
 
 PLATFORM_SRCS := driver_code/board.c driver_code/system_boot.c \
 	driver_code/uart_config.c \
+	driver_code/sr5e1_dma_stub.c \
 	driver_code/flash_config.c \
 	driver_code/hrtim_pwm.c \
 	driver_code/sradc_sample.c \
@@ -88,6 +93,49 @@ PLATFORM_SRCS := driver_code/board.c driver_code/system_boot.c \
 	BSP/bsp_spi_port.c
 
 C_SRCS += $(PLATFORM_SRCS) $(PORTABLE_SRCS)
+
+# Parent PORT and common Drivers. Source basenames are intentional. The SDK
+# build system derives object paths from C_SRCS and cannot safely canonicalize
+# absolute files outside its checkout. vpath keeps those objects under this
+# child build directory while resolving the sources from COMMON_ROOT.
+PARENT_HAL_SRCS := sr5e1_port.c \
+	sr5e1_uart_config.c sr5e1_uart_manual.c sr5e1_uart_poll.c sr5e1_uart_transfer.c \
+	sr5e1_can.c sr5e1_can_config.c sr5e1_can_events.c sr5e1_can_frame.c \
+	sr5e1_can_irq.c sr5e1_can_transfer.c
+PARENT_UART_SRCS := uart_callbacks.c uart_hw.c uart_registry.c \
+	uart_rx.c uart_rx_backend.c uart_rx_frontend.c uart_tx.c
+PARENT_CAN_SRCS := can_callbacks.c can_hw.c can_rx.c can_tx.c can.c
+PARENT_PORT_SRCS := $(PARENT_HAL_SRCS) $(PARENT_UART_SRCS) $(PARENT_CAN_SRCS)
+
+vpath sr5e1_%.c $(COMMON_ROOT)/bsp/hal/sr5e1
+vpath uart_callbacks.c $(COMMON_ROOT)/drivers/uart
+vpath uart_hw.c $(COMMON_ROOT)/drivers/uart
+vpath uart_registry.c $(COMMON_ROOT)/drivers/uart
+vpath uart_rx.c $(COMMON_ROOT)/drivers/uart/rx
+vpath uart_rx_backend.c $(COMMON_ROOT)/drivers/uart/rx
+vpath uart_rx_frontend.c $(COMMON_ROOT)/drivers/uart/rx
+vpath uart_tx.c $(COMMON_ROOT)/drivers/uart/tx
+vpath can_callbacks.c $(COMMON_ROOT)/drivers/can
+vpath can_hw.c $(COMMON_ROOT)/drivers/can
+vpath can_rx.c $(COMMON_ROOT)/drivers/can
+vpath can_tx.c $(COMMON_ROOT)/drivers/can
+vpath can.c $(COMMON_ROOT)/drivers/can
+
+C_SRCS += $(PARENT_PORT_SRCS)
+
+PARENT_PORT_INCS := \
+	$(COMMON_ROOT)/bsp/hal/include \
+	$(COMMON_ROOT)/bsp/hal/sr5e1 \
+	$(COMMON_ROOT)/bsp/board/include \
+	$(COMMON_ROOT)/bsp/board/zfevb_sr5e1e3 \
+	$(COMMON_ROOT)/drivers/include \
+	$(COMMON_ROOT)/drivers/uart \
+	$(COMMON_ROOT)/drivers/uart/rx \
+	$(COMMON_ROOT)/drivers/uart/tx \
+	$(COMMON_ROOT)/drivers/can \
+	$(COMMON_ROOT)/common \
+	$(COMMON_ROOT)/data_struct/ringbuffer
+
 # BSP 目录对 HAL 实现可见：landtower_hal_spi.c 包含 BSP 提供的 bsp_spi_port.h。
 C_INCS += src-gen src-gen/sr5e1 driver_code protocol_code BSP $(HAL_INCS)
 # SDK FreeRTOS.h 优先引用自身目录下的默认配置，预包含项目配置覆盖其默认值。
@@ -102,6 +150,15 @@ $(TARGET_BUILD_DIR)/protocol_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(RTOS
 $(TARGET_BUILD_DIR)/device_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(DEVICE_INCS) $(RTOS_INCS)
 $(TARGET_BUILD_DIR)/device_code/devices.o: private C_DEFS += $(PORTABLE_DEFS)
 $(TARGET_BUILD_DIR)/src/%.o $(TARGET_BUILD_DIR)/user_code/%.o: private C_INCS := $(PROTOCOL_INCS) device_code user_code $(RTOS_INCS)
+
+PARENT_PORT_OBJS := $(addprefix $(TARGET_BUILD_DIR)/,$(PARENT_PORT_SRCS:.c=.o))
+$(PARENT_PORT_OBJS): private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)
+# The two platform adapters include both SDK board contracts and parent
+# Drivers. Give them the same parent-first search order as the PORT objects.
+$(TARGET_BUILD_DIR)/driver_code/uart_config.o \
+$(TARGET_BUILD_DIR)/driver_code/can_config.o \
+$(TARGET_BUILD_DIR)/driver_code/sr5e1_dma_stub.o \
+$(TARGET_BUILD_DIR)/driver_code/board.o: private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)
 
 # 修改本地编译选项后强制重新构建项目文件，避免沿用旧对象。
 $(addprefix $(TARGET_BUILD_DIR)/,$(PLATFORM_SRCS:.c=.o) $(PORTABLE_SRCS:.c=.o)): Makefile $(PLATFORM_MK) protocol_code/protocol.mk device_code/devices.mk

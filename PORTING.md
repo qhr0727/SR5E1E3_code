@@ -34,7 +34,7 @@ make all BOARD=SR5E1E3 STELLAR_E_SDK_TOOLCHAIN_PATH=D:/toolchains/arm-gnu-10.3/b
 
 1. 以 [driver_code/platform.mk](driver_code/platform.mk) 为入口接入新平台的 SDK、启动文件、链接脚本、FreeRTOS 移植、编译选项和时钟。可替换整个 `driver_code`，也可通过 `make PLATFORM_MK=path/to/platform.mk` 指定其他平台。新平台读取根 Makefile 提供的 `PORTABLE_SRCS`、`PORTABLE_INCS` 和 `PORTABLE_DEFS`。保留每层独立的头文件搜索路径可以在构建时发现越层引用。
 2. 实现 [hal_board.h](protocol_code/hal_board.h) 的板级服务。初始化完成后需能使用标准输出和非阻塞控制台输入。当前平台的 printf 重定向在 `driver_code/uart_config.c`。网络复位使用逻辑有效值，中断输入返回原始电平，下降沿回调须支持 FreeRTOS 的 FromISR API。硬件启动钩子见 `driver_code/system_boot.c`。
-3. 实现 [uart_protocol.h](protocol_code/uart_protocol.h) 的控制台端口。读取返回实际字节数，`timeout_ms=0` 真非阻塞；发送超时为整次预算。当前平台用 SDK 缓冲接收环 + 临界区排空（UART3 优先级 4），不依赖 SDK `uart_read` 返回值。旧 `debug_uart_*` 兼容层须保留或明确调整返回值语义。
+3. 实现 [uart_protocol.h](protocol_code/uart_protocol.h) 的控制台端口。读取返回实际字节数，`timeout_ms=0` 真非阻塞；发送超时为整次预算。当前平台由父仓 UART Driver 管理 UART3，平台适配层只提供协议接口和标准输出重定向。
 4. 实现 [flash_storage.h](protocol_code/flash_storage.h) 的 Data Flash 服务。核对目标芯片数据区基址、块布局、编程页对齐（当前 SSD 要求 dest%8==0、(source|size)%4==0）与解锁流程。写入经对齐暂存拼页，递归事务锁覆盖复合操作。无片内数据闪存的芯片可让服务返回失败，应用侧容量为 0。
 5. 为 [共享 SPI HAL](../../HAL/landtower_hal_spi.h) 实现 BSP 端口 [bsp_spi_port.h](BSP/bsp_spi_port.h)。端口负责设备到控制器的映射、引脚复用、配置、数据搬运、片选和毫秒计时。HAL 管理逻辑设备句柄、控制器互斥、消息链和超时预算。长度统一按字节计，16 位帧要求偶数字节和双字节对齐。空发送指针发送配置的填充值，空接收指针丢弃数据。出错返回前，BSP 必须停止硬件对缓冲区的访问。启动阶段不能只依赖尚未运行的系统节拍。
 6. 通过 `hal_can()` 提供 [canp_ops_t](protocol_code/can_protocol.h)。检查帧长度、过滤、超时和接收队列的语义。当前板使用 CAN1，经典 CAN 默认 1 Mbit/s。

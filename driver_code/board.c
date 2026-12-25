@@ -4,16 +4,23 @@
 #include <stdio.h>
 #include <test_env.h>
 #include <osal.h>
+#include <clock.h>
 #include "bsp_board_devices.h"
 #include "uart_protocol.h"
 #include "system_init.h"
 #include "can_config.h"
+#include "sr5e1_internal.h"
 
 void hal_board_init(void)
 {
     osal_sys_unlock();
     test_env_init((TestInit_t)(TEST_INIT_CLOCK | TEST_INIT_GPIO | TEST_INIT_BOARD |
                                TEST_INIT_IRQ | TEST_INIT_OSAL));
+    /* Bind the clock tree after SDK startup and before any parent HAL access. */
+    if (!SR5E1_PortInit(CLOCK_UART3CLK, CLOCK_FDCANCLK, CLOCK_TIMCLK2))
+    {
+        return;
+    }
     uart_protocol_init(UART_PORT_CONSOLE, 0U);
     system_rgb_pwm_init();
 }

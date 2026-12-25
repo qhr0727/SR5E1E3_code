@@ -28,6 +28,7 @@ extern uint32_t SystemCoreClock;                                                
 #endif
 
 #define configUSE_PREEMPTION                    1                               // 抢占式调度
+#define configNUMBER_OF_CORES                   1                               // SR5E1 单核 Core1 PORT
 #define configSUPPORT_STATIC_ALLOCATION         1                               // 支持静态创建 (队列/任务 需提供空闲/定时器任务内存回调)
 #define configUSE_PORT_OPTIMISED_TASK_SELECTION 1                               // 硬件前导零指令加速任务选择
 #define configUSE_QUEUE_SETS                    1                               // 队列集合

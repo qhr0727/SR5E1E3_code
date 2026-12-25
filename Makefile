@@ -2,13 +2,14 @@
 PROJECTNAME := fireware
 PLATFORM_MK ?= driver_code/platform.mk
 
-COMMON_ROOT ?= $(abspath ../..)
+# The standalone checkout historically lived at SOC/SR5E1E3_code. In the
+# parent workspace it is one level below the repository root instead.
+COMMON_ROOT ?= $(if $(wildcard $(abspath ../bsp/hal/include/hal_uart.h)),$(abspath ..),$(abspath ../..))
 vpath APP/%.c $(COMMON_ROOT)
 vpath BSP/%.c $(COMMON_ROOT)
-vpath HAL/%.c $(COMMON_ROOT)
 
 HAL_SRCS := HAL/landtower_hal_spi.c
-HAL_INCS := $(COMMON_ROOT)/HAL
+HAL_INCS := HAL
 
 include protocol_code/protocol.mk
 include device_code/devices.mk
