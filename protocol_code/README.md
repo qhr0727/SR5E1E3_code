@@ -36,7 +36,7 @@ HAL 在控制器锁内应用设备配置，再控制片选并执行传输。超�
 
 ## CAN 帧
 
-[can_protocol.c](can_protocol.c) 负责函数分发。操作表或相应回调为空时返回 -1，后端负责校验帧并操作控制器。应用在 [main.c](../src/main.c) 中初始化，运行中通过同一逻辑通道收发。
+[can_protocol.c](can_protocol.c) 负责函数分发。操作表或相应回调为空时返回 -1，后端负责校验帧并操作控制器。使用该接口的应用调用 `canp_init()` 初始化 CAN，运行中通过同一逻辑通道收发。
 
 ```c
 #include "hal_board.h"

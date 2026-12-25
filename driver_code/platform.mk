@@ -84,7 +84,7 @@ BUILD_DRIVERS_TIM_TS           := 1
 APP_NAME := $(PROJECTNAME)
 TARGET_BUILD_DIR := $(TARGET_BUILD_DIR)$(BUILD_VARIANT)
 
-PLATFORM_SRCS := driver_code/board.c driver_code/system_boot.c \
+PLATFORM_SRCS := driver_code/platform_init.c driver_code/board.c driver_code/system_boot.c \
 	driver_code/uart_config.c \
 	driver_code/sr5e1_dma_stub.c \
 	driver_code/flash_config.c \
@@ -153,7 +153,9 @@ RTOS_INCS := $(FREERTOS_INCS)
 $(TARGET_BUILD_DIR)/protocol_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(RTOS_INCS)
 $(TARGET_BUILD_DIR)/device_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(DEVICE_INCS) $(RTOS_INCS)
 $(TARGET_BUILD_DIR)/device_code/devices.o: private C_DEFS += $(PORTABLE_DEFS)
-$(TARGET_BUILD_DIR)/src/%.o $(TARGET_BUILD_DIR)/user_code/%.o: private C_INCS := $(PROTOCOL_INCS) device_code user_code $(RTOS_INCS)
+$(TARGET_BUILD_DIR)/user_code/%.o: private C_INCS := $(PROTOCOL_INCS) device_code user_code $(RTOS_INCS)
+PARENT_APP_OBJS := $(addprefix $(TARGET_BUILD_DIR)/,$(PARENT_APP_SRCS:.c=.o))
+$(PARENT_APP_OBJS): private C_INCS := $(PARENT_APP_INCS) $(RTOS_INCS)
 
 PARENT_PORT_OBJS := $(addprefix $(TARGET_BUILD_DIR)/,$(PARENT_PORT_SRCS:.c=.o))
 $(PARENT_PORT_OBJS): private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)
@@ -162,6 +164,7 @@ $(PARENT_PORT_OBJS): private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)
 $(TARGET_BUILD_DIR)/driver_code/uart_config.o \
 $(TARGET_BUILD_DIR)/driver_code/can_config.o \
 $(TARGET_BUILD_DIR)/driver_code/sr5e1_dma_stub.o \
+$(TARGET_BUILD_DIR)/driver_code/platform_init.o \
 $(TARGET_BUILD_DIR)/driver_code/board.o: private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)
 
 # 修改本地编译选项后强制重新构建项目文件，避免沿用旧对象。

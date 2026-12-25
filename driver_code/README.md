@@ -23,9 +23,8 @@ SDK 私有头、外设实例指针和寄存器访问都留在本层。
 ## 从复位到任务运行
 
 1. SDK 启动代码调用 `__early_init()`。它尝试将系统时钟切回 IRCOSC，确认切换成功后关闭 PLL0 和 PLL1，供后续时钟初始化重新配置。
-2. [main.c](../src/main.c) 调用 `hal_board_init()`。平台先调用 `osal_sys_unlock()`，经 `test_env_init()` 初始化时钟、GPIO、板级默认引脚、IRQ 和 OSAL，再经 `uart_protocol_init()` 启动 UART3 和 TIM3 的 RGB PWM。
-3. `canp_init(hal_can(), CANP_DEFAULT_BITRATE)` 启动 CAN1，`flash_storage_init()` 初始化并解锁 Data Flash。失败时打印启动告警，继续执行 [devices_init()](../device_code/devices.c)。只有 `WITH_FRAM=1` 或 `WITH_FLASH=1` 时才在此阶段初始化对应存储后端。
-4. [rtos_demo_start()](../user_code/rtos_demo.c) 创建任务并启动调度器。启用网卡时，[网络任务](../user_code/net_stack.c) 调用 `t1s_init()`，由器件驱动初始化网络 SPI、复位和中断。网卡关闭时仍轮询串口 CLI。
+2. [hal_platform_init()](platform_init.c) 供共用入口在注册外设及启动调度器前调用。该函数经 `test_env_init()` 初始化时钟、GPIO、板级默认引脚、IRQ 和 OSAL，再由 `SR5E1_PortInit()` 绑定 UART、CAN 时钟和 TIM2 时基。
+3. 板级演示仍可使用 `hal_board_init()`，它在平台初始化后开启 UART3 控制台和 TIM3 的 RGB PWM。共用入口可直接使用平台 HAL，让应用自行初始化 UART 和 CAN。
 
 存储初始化早于调度器启动。此时系统节拍可能不前进，SPI 单次硬件等待还设有轮询次数上限。
 需要 `hal_delay_ms()` 的操作应在调度器启动后执行。

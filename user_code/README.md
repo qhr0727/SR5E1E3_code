@@ -6,7 +6,7 @@
 
 ## 启动与任务
 
-1. [main.c](../src/main.c) 调用 `hal_board_init()`、`canp_init()`、`devices_init()`。CAN 初始化失败时打印告警，继续启动其他功能。
+1. 固件入口在父仓。下列板级演示任务仍保留，由应用按需启动。
 2. [rtos_demo.c](rtos_demo.c) 的 `rtos_demo_start()` 创建 LED 和日志任务，调用 `net_stack_start()` 后启动调度器。
 3. [net_stack.c](net_stack.c) 始终创建 `net_task`。存在网卡后端时才启动 lwIP、UDP 回显和远程 CLI。网卡硬件初始化在调度器启动后由 `net_task` 执行，允许复位流程使用任务延时。
 

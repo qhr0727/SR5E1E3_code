@@ -6,6 +6,8 @@
 
 ## 在原板上构建
 
+固件入口使用父仓 `src/main.c`。该文件仍保留 NXP 初始化，SR5E1E3 已提供 `hal_platform_init()` 的实现，等待共用入口接入。
+
 工程将构建所需的 StellarESDK 1.5.0 模块和 CommonBuild 资源放在 SDK/ZFEVB_SR5E1E3/，不需要安装 StellarStudio。构建环境仍需提供 GNU Arm Embedded 10.3、GNU Make，以及 SDK Makefile 使用的 GNU 命令行工具（如 pwd、tr、find、sed、rm、mkdir）。以下命令展示 PowerShell 配置方式，路径按本机安装调整。
 
 在 Windows 上使用 StellarStudio 配套的 Make 时，只需将 `HostTools/CoreUtils/bin` 加入 `PATH`。当前单板会从同一工具包中定位 GNU Arm Embedded 10.3，设置仅在本次构建及其子进程中生效。使用独立工具链时，可以将其 `bin` 目录加入 `PATH`，或者显式指定 `STELLAR_E_SDK_TOOLCHAIN_PATH`。显式指定优先于自动查找。

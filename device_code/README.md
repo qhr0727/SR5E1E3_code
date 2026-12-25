@@ -21,7 +21,7 @@
 
 ## 应用接口和启动顺序
 
-[main.c](../src/main.c) 在板级初始化和 CAN 初始化后调用 `devices_init()`，随后启动 FreeRTOS。
+应用在平台初始化后、启动调度器前按需调用 `devices_init()`。
 启动阶段只初始化已启用的存储。网卡复位依赖任务延时，由[网络任务](../user_code/net_stack.c)调用 `t1s_init()`。
 
 | 接口 | 使用约定 |

@@ -6,6 +6,8 @@
 
 ## 快速上手
 
+以下步骤用于共用入口完成平台 HAL 接入后的验收。
+
 1. 工程随附构建所需的 StellarESDK 1.5.0 子集。命令行构建仍需环境提供 GNU Arm Embedded 10.3、GNU Make 和 SDK 构建脚本所需的 GNU 命令行工具。PowerShell 配置见 [PORTING.md](PORTING.md)。
 2. 在配好工具链的工程根目录执行 `make all`。默认固件位于 `build/sr5e1/Config/core1/Debug/`，文件名为 `fireware.elf`、`fireware.hex` 和 `fireware.bin`。更换外设组合时，调试器要选用对应目录下的 ELF。
 3. 将匹配板卡的固件下载到目标板。打开 UART3，设置 **460800、8N1**，关闭终端本地回显。上电后红灯每 500 ms 切换一次，串口每 5 s 打印心跳。输入 `ver`、`uptime`、`help` 检查设备与 CLI。
@@ -23,11 +25,11 @@
 | [共享 HAL](../../HAL/landtower_hal_spi.h) | SPI 设备句柄、同步消息传输、互斥、片选及错误清理 | [landtower_hal_spi.h](../../HAL/landtower_hal_spi.h)、[landtower_hal_spi.c](../../HAL/landtower_hal_spi.c) |
 | [protocol_code](protocol_code/README.md) | 其他公共硬件接口声明、CAN 帧、T1S 帧、UART 字节流、Data Flash 存储和 lwIP | [hal_board.h](protocol_code/hal_board.h)、[uart_protocol.h](protocol_code/uart_protocol.h)、[flash_storage.h](protocol_code/flash_storage.h) |
 | [device_code](device_code/README.md) | 选择器件、实现 SPI FRAM 和 LAN8651、封装存储服务与网卡后端（含内部 Flash 后端） | [devices.h](device_code/devices.h)、[devices.c](device_code/devices.c) |
-| [user_code](user_code/README.md) | 任务管理、lwIP 网络接口、UDP 回显、串口和远程 CLI | [rtos_demo.c](user_code/rtos_demo.c)、[net_stack.c](user_code/net_stack.c) |
-| [src](src/main.c) | 固件入口，按依赖顺序组织初始化 | [main.c](src/main.c) |
+| [user_code](user_code/README.md) | 单板任务、lwIP 网络接口、UDP 回显、串口和远程 CLI | [rtos_demo.c](user_code/rtos_demo.c)、[net_stack.c](user_code/net_stack.c) |
+| [父仓 src](../src/main.c) | 共用固件入口，平台初始化接口待接入 | [main.c](../src/main.c) |
 | [src-gen](src-gen/Config.h) | 板级引脚和时钟生成结果 | [Config.gpio](Config.gpio)、[clock_cfg.Sr5e1_clk](clock_cfg.Sr5e1_clk) |
 
-MCU 控制器驱动与板级配置位于 `driver_code/` 和 `BSP/`。SPI 使用主仓 `../../HAL/landtower_hal_spi.[ch]` 中的共享 HAL，BSP 端口负责控制器、引脚、片选和 DMA。其他公共硬件接口仍放在 `protocol_code/`。应用初始化由 `src/main.c` 和 `user_code/rtos_demo.c` 分担。LAN8651 的 TC6 适配和厂商库位于 `device_code/lan8651/oa_tc6/`。
+MCU 控制器驱动与板级配置位于 `driver_code/` 和 `BSP/`。SPI 使用主仓 `../../HAL/landtower_hal_spi.[ch]` 中的共享 HAL，BSP 端口负责控制器、引脚、片选和 DMA。父仓提供 [hal_platform_init()](../bsp/hal/include/hal_platform.h) 接口，SR5E1E3 的实现位于 [platform_init.c](driver_code/platform_init.c)。父仓入口目前仍保留 NXP 初始化。LAN8651 的 TC6 适配和厂商库位于 `device_code/lan8651/oa_tc6/`。
 
 ### 代码怎样连接
 
@@ -59,14 +61,14 @@ flowchart TD
 
 后端选择分几处。SPI 器件通过 `hal_spi_open()` 获取逻辑设备并设置配置，HAL 通过 BSP 端口访问控制器、片选和 DMA。CAN 由 `hal_can()` 选择控制器，T1S 由 `devices_net()` 选择 MAC-PHY，存储由 `WITH_FRAM`/`WITH_FLASH` 开关二选一。UART 与 Data Flash 服务同 `hal_board` 模式，接口在协议层声明、平台直接实现。切换芯片时，调用者继续使用原有的接口和数据结构。
 
-### 初始化顺序
+### 平台初始化与板级演示
 
 | 阶段 | 入口 | 主要工作 |
 | --- | --- | --- |
 | 启动代码 | [__early_init](driver_code/system_boot.c) | 处理暖复位后的时钟切换，为重新配置 PLL 做准备 |
-| 进入 `main` | [hal_board_init](driver_code/board.c) | 初始化时钟、GPIO、中断、系统服务、调试串口和 RGB PWM |
-| 调度器启动前 | [main](src/main.c)、[devices_init](device_code/devices.c) | 初始化逻辑 CAN 通道、Data Flash 服务及已启用的存储后端。失败会打印告警，其他功能继续启动 |
-| 创建任务 | [rtos_demo_start](user_code/rtos_demo.c)、[net_stack_start](user_code/net_stack.c) | 创建 LED、日志和网络任务。选中网卡时还初始化 lwIP，创建 UDP 与 TCP 服务 |
+| 平台初始化 | [hal_platform_init](driver_code/platform_init.c) | 为共用入口准备时钟、GPIO、中断、OSAL 和 HAL 时基 |
+| 板级服务 | [hal_board_init](driver_code/board.c)、[devices_init](device_code/devices.c) | 供原板级应用按需初始化调试串口、RGB PWM 和器件 |
+| 板级演示 | [rtos_demo_start](user_code/rtos_demo.c)、[net_stack_start](user_code/net_stack.c) | 可创建 LED、日志和网络任务。选中网卡时还可启动 lwIP、UDP 和 TCP 服务 |
 | 调度器运行后 | [net_stack_task](user_code/net_stack.c) | 完成网卡复位和初始化，通知 lwIP 启用链路，处理收帧和串口输入 |
 
 网卡复位用到了任务延时，因此初始化安排在调度器启动后。排查网卡故障时，先用 `devices_net()` 确认构建时选中了后端，再用 `net_stack_t1s_ops()` 判断器件初始化是否成功，最后查看 `net` 命令的 `link` 字段确认物理链路。
@@ -80,7 +82,7 @@ flowchart TD
 | 调整 Data Flash 服务 | [flash_config.c](driver_code/flash_config.c)、[flash_storage.h](protocol_code/flash_storage.h) | 数据区基址与块布局、编程页对齐、事务锁 |
 | 换 SPI 引脚、片选或网络中断脚 | [BSP pinmux](BSP/bsp_board_pinmux.h)、[BSP device map](BSP/bsp_board_devices.h)、[Config.gpio](Config.gpio) | 上电电平、复用号、EXTI 端口和旧功能占用 |
 | 调整 SPI 速率 | [lan8651.h](device_code/lan8651/lan8651.h)、[spi_fram.h](device_code/fram/spi_fram.h) | 器件给出频率上限，驱动按时钟树选择分频，实测 SCK |
-| 改 CAN 波特率或过滤器 | [main.c](src/main.c)、[can_config.c](driver_code/can_config.c) | 初始化参数、原有全通过滤器、对端速率 |
+| 改 CAN 波特率或过滤器 | [can_config.c](driver_code/can_config.c)、[父仓 CAN 配置](../bsp/board/zfevb_sr5e1e3/board_can_config.h) | 初始化参数、过滤器、对端速率 |
 | 更换同类网卡或存储 | [外设指南](device_code/README.md)、[devices.c](device_code/devices.c) | 保留接口、初始化上下文、禁用时的返回值 |
 | 修改 IP、UDP 或 TCP 端口 | [net_stack.h](user_code/net_stack.h)、[cli_tcp.h](user_code/cli_tcp.h) | 网段、端口冲突、多板的 IP 和 MAC 唯一性 |
 | 添加任务或 CLI 命令 | [应用指南](user_code/README.md)、[cli.c](user_code/cli.c) | 处理函数、命令表、帮助、任务栈和阻塞时间 |
@@ -97,4 +99,4 @@ flowchart TD
 
 ## 交付前检查
 
-按 [PORTING.md](PORTING.md) 构建并核对外设开关组合，再按涉及的硬件完成实板检查。发布前请核对 [ST 示例声明](src/main.c)、[lwIP 许可说明](protocol_code/lwip/LICENSE-NOTE.md) 和 [Microchip 库说明](device_code/lan8651/oa_tc6/LICENSE-NOTE.md)。
+共用入口接入平台 HAL 后，按 [PORTING.md](PORTING.md) 构建并核对外设开关组合，再按涉及的硬件完成实板检查。发布前请核对 [lwIP 许可说明](protocol_code/lwip/LICENSE-NOTE.md) 和 [Microchip 库说明](device_code/lan8651/oa_tc6/LICENSE-NOTE.md)。
