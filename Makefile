@@ -7,6 +7,9 @@ PLATFORM_MK ?= driver_code/platform.mk
 COMMON_ROOT ?= $(if $(wildcard $(abspath ../bsp/hal/include/hal_uart.h)),$(abspath ..),$(abspath ../..))
 vpath APP/%.c $(COMMON_ROOT)
 vpath BSP/%.c $(COMMON_ROOT)
+# Use the parent repository application entry point while keeping the object
+# inside this board's build directory.
+vpath main.c $(COMMON_ROOT)/src
 
 HAL_SRCS := HAL/landtower_hal_spi.c
 HAL_INCS := HAL
@@ -14,7 +17,7 @@ HAL_INCS := HAL
 include protocol_code/protocol.mk
 include device_code/devices.mk
 
-APP_SRCS := src/main.c user_code/rtos_demo.c user_code/net_stack.c \
+APP_SRCS := main.c user_code/rtos_demo.c user_code/net_stack.c \
             user_code/cli.c user_code/cli_tcp.c
 
 PORTABLE_SRCS := $(HAL_SRCS) $(PROTOCOL_SRCS) $(DEVICE_SRCS) $(APP_SRCS)

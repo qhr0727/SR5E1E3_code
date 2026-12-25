@@ -91,7 +91,7 @@ flowchart TD
 
 [Makefile](Makefile) 显式列出 `APP_SRCS`，并汇总 [protocol.mk](protocol_code/protocol.mk) 和 [devices.mk](device_code/devices.mk) 的源文件、包含路径和器件开关。[platform.mk](driver_code/platform.mk) 添加 `PLATFORM_SRCS` 和共享 SPI HAL 源码，接入 SDK 构建规则。构建时需要保留主仓 `HAL/` 与单板目录的相对位置。**只把 C 文件复制到目录不会参与编译。**
 
-平台按目标文件限制头文件搜索范围。应用使用公共协议和器件服务头，SPI 器件使用共享 HAL 接口，BSP 实现负责硬件访问。平台还会预包含 [FreeRTOSConfig.h](driver_code/FreeRTOSConfig.h)。如果新模块需要直接包含 `spi_private.h` 或访问 `RCC`，应把这部分操作放入平台实现。
+平台按目标文件限制头文件搜索范围。应用使用公共协议和器件服务头，SPI 器件使用共享 HAL 接口，BSP 实现负责硬件访问。FreeRTOS V11.1.0 内核、GCC ARM_CM4F 移植层和 [FreeRTOSConfig.h](FreeRTOS/config/FreeRTOSConfig.h) 均由单板目录维护，位于 SDK 之外。如果新模块需要直接包含 `spi_private.h` 或访问 `RCC`，应把这部分操作放入平台实现。
 
 维护时以现有硬件能力为边界。使用同类总线和已有信号的器件通常只需调整器件层。增加独立片选、控制器或 IRQ 需要配套的板级映射。当前 lwIP 移植、器件同步和任务调度都依赖 FreeRTOS，换内核时需同步适配这些部分。
 

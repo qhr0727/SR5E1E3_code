@@ -31,6 +31,10 @@ endif
 ################################################################################
 BUILD_OS_OSAL                  := 1
 BUILD_OS_FREERTOS              := 1
+BUILD_OS_FREERTOS_EXTERNAL     := 1
+
+# FreeRTOS V11.1.0 is maintained with this board, outside the vendor SDK.
+include FreeRTOS/freertos.mk
 
 BUILD_DRIVERS_GPIO             := 1
 BUILD_DRIVERS_EXTI             := 1
@@ -138,14 +142,14 @@ PARENT_PORT_INCS := \
 
 # BSP 目录对 HAL 实现可见：landtower_hal_spi.c 包含 BSP 提供的 bsp_spi_port.h。
 C_INCS += src-gen src-gen/sr5e1 driver_code protocol_code BSP $(HAL_INCS)
-# SDK FreeRTOS.h 优先引用自身目录下的默认配置，预包含项目配置覆盖其默认值。
-C_OPTS += -include driver_code/FreeRTOSConfig.h
+# The V11 kernel includes its project configuration through the board-local path.
+C_OPTS += -include FreeRTOS/config/FreeRTOSConfig.h
 LIBS = -lm
 
 include $(STELLAR_E_SDK_BUILD_SYSTEM_DIR)/StellarESDK.mk
 
 # SDK 默认将头文件目录开放给所有目标。按层限制可见范围，避免重新引入跨层依赖。
-RTOS_INCS := $(filter $(STELLAR_E_SDK_ROOT_DIR)/$(OS_FREERTOS_PATH)/%,$(C_INCS))
+RTOS_INCS := $(FREERTOS_INCS)
 $(TARGET_BUILD_DIR)/protocol_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(RTOS_INCS)
 $(TARGET_BUILD_DIR)/device_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(DEVICE_INCS) $(RTOS_INCS)
 $(TARGET_BUILD_DIR)/device_code/devices.o: private C_DEFS += $(PORTABLE_DEFS)

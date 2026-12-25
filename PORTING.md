@@ -75,7 +75,7 @@ foreach ($variant in 'Debug','Debug-net1-storage1-flash0','Debug-net0-storage1-f
 
 各组合都应含 `cli_execute`、`canp_can1_ops`、`uart_protocol_init` 和 `flash_storage_init`。仅网卡启用时应出现 `lan8651_t1s_ops`、`TC6_Init`，仅 FRAM 启用时应出现 `fram_storage_init`，仅 Flash 后端启用时应出现 `flash_backend_init`。此检查针对当前 Debug 配置，开启链接时优化后符号可能被内联或改名。同时核对 map 文件 .bss：256 字节 UART 接收环在所有构建，16KB 块缓冲仅出现在 `WITH_FLASH=1` 构建。
 
-检查各层编译依赖时，在对应目录的 `fireware.map` 中找 `LOAD` 条目，再查看相应目标旁的 `.d` 文件。驱动应独立于具体器件和应用头。协议层不应包含器件头或寄存器头。应用经 `device_code/devices.h` 使用器件服务。平台统一预包含的 `driver_code/FreeRTOSConfig.h` 适用于所有编译单元。
+检查各层编译依赖时，在对应目录的 `fireware.map` 中找 `LOAD` 条目，再查看相应目标旁的 `.d` 文件。驱动应独立于具体器件和应用头。协议层不应包含器件头或寄存器头。应用经 `device_code/devices.h` 使用器件服务。平台构建统一预包含 `FreeRTOS/config/FreeRTOSConfig.h`，内核 V11.1.0 源码和 GCC ARM_CM4F 移植层也从单板目录的 `FreeRTOS/Source` 编译。该板级集成使用 ARM 或 HIGHTEC GCC 工具链。
 
 ## 实板验收
 

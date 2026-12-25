@@ -48,7 +48,6 @@ DRIVERS_TIM_PATH              := Modules/Drivers/Timers/TIM
 DRIVERS_TIM_TS_PATH           := Modules/Drivers/Timers/TIM_TS
 
 OS_OSAL_PATH                  := Modules/OS/OSAL
-OS_FREERTOS_PATH              := Modules/OS/FreeRTOS
 
 RUNTIME_IO_PATH               := Modules/Runtime/IO
 
@@ -271,8 +270,11 @@ include $(STELLAR_E_SDK_BUILD_SYSTEM_DIR)/module.mk
 endif
 
 ifeq ($(BUILD_OS_FREERTOS), 1)
-MODULE_FILE_MK := $(OS_FREERTOS_PATH)/mk/freertos.mk
-include $(STELLAR_E_SDK_BUILD_SYSTEM_DIR)/module.mk
+ifeq ($(BUILD_OS_FREERTOS_EXTERNAL), 1)
+# The application supplies the FreeRTOS kernel and port outside the SDK.
+else
+$(error FreeRTOS kernel sources must be supplied outside the SDK)
+endif
 endif
 
 ifeq ($(BUILD_RUNTIME_IO), 1)
