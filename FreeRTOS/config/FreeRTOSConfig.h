@@ -34,7 +34,7 @@ extern uint32_t SystemCoreClock;                                                
 #define configUSE_TICK_HOOK                     0                               // 节拍钩子
 #define configCPU_CLOCK_HZ                      ( SystemCoreClock )             // 内核时钟频率
 #define configTICK_RATE_HZ                      ( 1000 )                        // 系统节拍 1000Hz 即 1ms
-#define configMAX_PRIORITIES                    ( 5 )                           // 优先级 0-4 数值越大优先级越高
+#define configMAX_PRIORITIES                    ( 20 )                           // 优先级 0-4 数值越大优先级越高
 #define configMINIMAL_STACK_SIZE                ( ( unsigned short ) 512 )      // 空闲任务栈 512 字 = 2KB
 #define configTOTAL_HEAP_SIZE                   ( ( size_t ) ( 48 * 1024 ) )    // heap_4 总堆大小 48KB (SRAM1 共 128KB lwIP MEM 走此堆)
 #define configMAX_TASK_NAME_LEN                 ( 10 )                          // 任务名最大长度 含结束符

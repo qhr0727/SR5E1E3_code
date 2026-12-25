@@ -5,7 +5,6 @@ PLATFORM_MK ?= driver_code/platform.mk
 # The standalone checkout historically lived at SOC/SR5E1E3_code. In the
 # parent workspace it is one level below the repository root instead.
 COMMON_ROOT ?= $(if $(wildcard $(abspath ../bsp/hal/include/hal_uart.h)),$(abspath ..),$(abspath ../..))
-vpath APP/%.c $(COMMON_ROOT)
 vpath BSP/%.c $(COMMON_ROOT)
 # Use the parent repository application entry point while keeping the object
 # inside this board's build directory.
