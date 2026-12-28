@@ -37,64 +37,29 @@ BUILD_OS_FREERTOS_EXTERNAL     := 1
 include FreeRTOS/freertos.mk
 
 BUILD_DRIVERS_GPIO             := 1
+BUILD_DRIVERS_UART             := 0
+BUILD_DRIVERS_CAN              := 0
+override BUILD_DRIVERS_SPI     := 0
 BUILD_DRIVERS_EXTI             := 1
 BUILD_DRIVERS_SARADC           := 1
 BUILD_DRIVERS_CORDIC           := 1
-
-# UART and CAN are supplied by the parent PORT. The SDK DMA module remains
-# enabled for the existing SPI/TIM services. Parent UART DMA is unallocated on
-# this Board, so sr5e1_dma_stub.c supplies the public HAL boundary without a
-# second DMA vector table.
-BUILD_DRIVERS_DMA              := 1
-BUILD_DRIVERS_UART             := 0
-BUILD_DRIVERS_SPI              := 1
-BUILD_DRIVERS_CAN              := 0
 BUILD_DRIVERS_FLASH            := 1
-
-# Board-level peripheral instance ownership. Override any switch on the make
-# command line. Signal pins are described by BSP/bsp_board_pinmux.h. Device
-# endpoints select an instance and their own CS/IRQ/reset pins separately.
-LANDTOWER_NET_SPI_INSTANCE ?= 4
-BSP_SPI1_INSTANCE_ENABLE ?= 1
-BSP_SPI2_INSTANCE_ENABLE ?= $(if $(filter 2,$(LANDTOWER_NET_SPI_INSTANCE)),1,0)
-BSP_SPI3_INSTANCE_ENABLE ?= 0
-BSP_SPI4_INSTANCE_ENABLE ?= $(if $(filter 4,$(LANDTOWER_NET_SPI_INSTANCE)),1,0)
-BSP_CAN1_INSTANCE_ENABLE ?= 1
-BSP_UART3_INSTANCE_ENABLE ?= 1
-BSP_SPI1_DMA_ENABLE ?= 0
-BSP_SPI2_DMA_ENABLE ?= $(if $(filter 2,$(LANDTOWER_NET_SPI_INSTANCE)),1,0)
-BSP_SPI3_DMA_ENABLE ?= 0
-BSP_SPI4_DMA_ENABLE ?= $(if $(filter 4,$(LANDTOWER_NET_SPI_INSTANCE)),1,0)
-C_OPTS += -DBSP_SPI1_DMA_ENABLE=$(BSP_SPI1_DMA_ENABLE)U \
-	-DLANDTOWER_NET_SPI_INSTANCE=$(LANDTOWER_NET_SPI_INSTANCE)U \
-	-DBSP_SPI1_INSTANCE_ENABLE=$(BSP_SPI1_INSTANCE_ENABLE)U \
-	-DBSP_SPI2_INSTANCE_ENABLE=$(BSP_SPI2_INSTANCE_ENABLE)U \
-	-DBSP_SPI3_INSTANCE_ENABLE=$(BSP_SPI3_INSTANCE_ENABLE)U \
-	-DBSP_SPI4_INSTANCE_ENABLE=$(BSP_SPI4_INSTANCE_ENABLE)U \
-	-DBSP_CAN1_INSTANCE_ENABLE=$(BSP_CAN1_INSTANCE_ENABLE)U \
-	-DBSP_UART3_INSTANCE_ENABLE=$(BSP_UART3_INSTANCE_ENABLE)U \
-	-DBSP_SPI2_DMA_ENABLE=$(BSP_SPI2_DMA_ENABLE)U \
-	-DBSP_SPI3_DMA_ENABLE=$(BSP_SPI3_DMA_ENABLE)U \
-	-DBSP_SPI4_DMA_ENABLE=$(BSP_SPI4_DMA_ENABLE)U
-
 BUILD_DRIVERS_TIM              := 1
 BUILD_DRIVERS_HRTIM            := 1
 BUILD_DRIVERS_TIM_TS           := 1
-
-APP_NAME := $(PROJECTNAME)
-TARGET_BUILD_DIR := $(TARGET_BUILD_DIR)$(BUILD_VARIANT)
+override BUILD_DRIVERS_DMA     := 1
 
 PLATFORM_SRCS := driver_code/platform_init.c driver_code/board.c driver_code/system_boot.c \
 	driver_code/uart_config.c \
-	driver_code/sr5e1_dma_stub.c \
 	driver_code/flash_config.c \
 	driver_code/hrtim_pwm.c \
 	driver_code/sradc_sample.c \
 	driver_code/timts_pit.c \
 	driver_code/system_init.c \
 	driver_code/can_config.c \
-	driver_code/motor_exti_config.c \
-	BSP/bsp_spi_port.c
+	driver_code/motor_exti_config.c
+
+APP_NAME := $(PROJECTNAME)
 
 C_SRCS += $(PLATFORM_SRCS) $(PORTABLE_SRCS)
 
@@ -102,14 +67,16 @@ C_SRCS += $(PLATFORM_SRCS) $(PORTABLE_SRCS)
 # build system derives object paths from C_SRCS and cannot safely canonicalize
 # absolute files outside its checkout. vpath keeps those objects under this
 # child build directory while resolving the sources from COMMON_ROOT.
-PARENT_HAL_SRCS := sr5e1_port.c \
+PARENT_HAL_SRCS := sr5e1_port.c sr5e1_dma.c \
+	sr5e1_spi_config.c sr5e1_spi_irq.c sr5e1_spi_transfer.c \
 	sr5e1_uart_config.c sr5e1_uart_manual.c sr5e1_uart_poll.c sr5e1_uart_transfer.c \
 	sr5e1_can.c sr5e1_can_config.c sr5e1_can_events.c sr5e1_can_frame.c \
 	sr5e1_can_irq.c sr5e1_can_transfer.c
 PARENT_UART_SRCS := uart_callbacks.c uart_hw.c uart_registry.c \
 	uart_rx.c uart_rx_backend.c uart_rx_frontend.c uart_tx.c
 PARENT_CAN_SRCS := can_callbacks.c can_hw.c can_rx.c can_tx.c can.c
-PARENT_PORT_SRCS := $(PARENT_HAL_SRCS) $(PARENT_UART_SRCS) $(PARENT_CAN_SRCS)
+PARENT_SPI_SRCS := spi.c spi_hw.c spi_callbacks.c
+PARENT_PORT_SRCS := $(PARENT_HAL_SRCS) $(PARENT_UART_SRCS) $(PARENT_CAN_SRCS) $(PARENT_SPI_SRCS)
 
 vpath sr5e1_%.c $(COMMON_ROOT)/bsp/hal/sr5e1
 vpath uart_callbacks.c $(COMMON_ROOT)/drivers/uart
@@ -124,6 +91,9 @@ vpath can_hw.c $(COMMON_ROOT)/drivers/can
 vpath can_rx.c $(COMMON_ROOT)/drivers/can
 vpath can_tx.c $(COMMON_ROOT)/drivers/can
 vpath can.c $(COMMON_ROOT)/drivers/can
+vpath spi.c $(COMMON_ROOT)/drivers/spi
+vpath spi_hw.c $(COMMON_ROOT)/drivers/spi
+vpath spi_callbacks.c $(COMMON_ROOT)/drivers/spi
 
 C_SRCS += $(PARENT_PORT_SRCS)
 
@@ -137,11 +107,11 @@ PARENT_PORT_INCS := \
 	$(COMMON_ROOT)/drivers/uart/rx \
 	$(COMMON_ROOT)/drivers/uart/tx \
 	$(COMMON_ROOT)/drivers/can \
+	$(COMMON_ROOT)/drivers/spi \
 	$(COMMON_ROOT)/common \
 	$(COMMON_ROOT)/data_struct/ringbuffer
 
-# BSP 目录对 HAL 实现可见：landtower_hal_spi.c 包含 BSP 提供的 bsp_spi_port.h。
-C_INCS += src-gen src-gen/sr5e1 driver_code protocol_code BSP $(HAL_INCS)
+C_INCS += src-gen src-gen/sr5e1 driver_code protocol_code
 # The V11 kernel includes its project configuration through the board-local path.
 C_OPTS += -include FreeRTOS/config/FreeRTOSConfig.h
 LIBS = -lm
@@ -152,18 +122,27 @@ include $(STELLAR_E_SDK_BUILD_SYSTEM_DIR)/StellarESDK.mk
 RTOS_INCS := $(FREERTOS_INCS)
 $(TARGET_BUILD_DIR)/protocol_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(RTOS_INCS)
 $(TARGET_BUILD_DIR)/device_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(DEVICE_INCS) $(RTOS_INCS)
-$(TARGET_BUILD_DIR)/device_code/devices.o: private C_DEFS += $(PORTABLE_DEFS)
 $(TARGET_BUILD_DIR)/user_code/%.o: private C_INCS := $(PROTOCOL_INCS) device_code user_code $(RTOS_INCS)
 PARENT_APP_OBJS := $(addprefix $(TARGET_BUILD_DIR)/,$(PARENT_APP_SRCS:.c=.o))
 $(PARENT_APP_OBJS): private C_INCS := $(PARENT_APP_INCS) $(RTOS_INCS)
+# Board identity for the shared entry point. All board sources are always built.
+$(TARGET_BUILD_DIR)/main.o: private C_DEFS += BOARD_SR5E1E3
+$(TARGET_BUILD_DIR)/main.o $(TARGET_BUILD_DIR)/app/labs/lan8651_spi_test.o: private C_INCS += device_code protocol_code
 
 PARENT_PORT_OBJS := $(addprefix $(TARGET_BUILD_DIR)/,$(PARENT_PORT_SRCS:.c=.o))
 $(PARENT_PORT_OBJS): private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)
+# The board forces FreeRTOSConfig.h on its application and kernel sources.
+# Keep that implicit dependency out of the parent HAL.
+PARENT_HAL_OBJS := $(addprefix $(TARGET_BUILD_DIR)/,$(PARENT_HAL_SRCS:.c=.o))
+$(PARENT_HAL_OBJS): private C_OPTS := $(filter-out -include FreeRTOS/config/FreeRTOSConfig.h,$(C_OPTS))
+# SDK TIM and SARADC own DMA1. Parent HAL owns DMA2, including SPI and UART.
+SDK_DMA_OBJ := $(TARGET_BUILD_DIR)/Modules/Drivers/System/DMA/src/dma.o
+$(TARGET_BUILD_DIR)/sr5e1_dma.o $(SDK_DMA_OBJ): private C_DEFS += SR5E1_DMA1_SDK=1
+$(PARENT_PORT_OBJS) $(SDK_DMA_OBJ): Makefile $(PLATFORM_MK)
 # The two platform adapters include both SDK board contracts and parent
 # Drivers. Give them the same parent-first search order as the PORT objects.
 $(TARGET_BUILD_DIR)/driver_code/uart_config.o \
 $(TARGET_BUILD_DIR)/driver_code/can_config.o \
-$(TARGET_BUILD_DIR)/driver_code/sr5e1_dma_stub.o \
 $(TARGET_BUILD_DIR)/driver_code/platform_init.o \
 $(TARGET_BUILD_DIR)/driver_code/board.o: private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)
 

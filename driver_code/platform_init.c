@@ -11,7 +11,10 @@ hal_status_t hal_platform_init(void)
     test_env_init((TestInit_t)(TEST_INIT_CLOCK | TEST_INIT_GPIO | TEST_INIT_BOARD |
                                TEST_INIT_IRQ | TEST_INIT_OSAL));
 
-    return SR5E1_PortInit(CLOCK_UART3CLK, CLOCK_FDCANCLK, CLOCK_TIMCLK2)
-               ? HAL_STATUS_OK
-               : HAL_STATUS_ERROR;
+    if (!SR5E1_PortInit(CLOCK_UART3CLK, CLOCK_FDCANCLK, CLOCK_TIMCLK2) ||
+        !SR5E1_SpiBindClock(CLOCK_SPI4CLK))
+    {
+        return HAL_STATUS_ERROR;
+    }
+    return HAL_STATUS_OK;
 }

@@ -2,7 +2,7 @@
  * cli.c
  *
  * RTOS 命令行核心与内置命令 + 串口本地前端
- * 命令: help ps free uptime net led echo ver reboot can fram flash
+ * 命令: help ps free uptime net led echo ver reboot can flash
  * 远程 TCP 前端见 cli_tcp.c 两者共用 cli_execute
  */
 
@@ -59,8 +59,6 @@ static void cmd_help (int argc, char **argv, cli_out_fn out, void *ctx)
     out("  plca [off|on id count]  show/set PLCA mode\r\n", ctx);
     out("  can send <id> <b0..b7>  send CAN frame (hex/dec)\r\n", ctx);
     out("  can rx [timeout_ms]     receive one CAN frame\r\n", ctx);
-    out("  fram w <addr> <b0..b5>  write FRAM bytes\r\n", ctx);
-    out("  fram r <addr> <len>     read FRAM bytes\r\n", ctx);
     out("  flash r <addr> <len>    read Data Flash bytes\r\n", ctx);
     out("  flash w <addr> <b0..b5> write Data Flash (local only, erase first)\r\n", ctx);
     out("  flash e <block 0-3>     erase Data Flash block (local only)\r\n", ctx);
@@ -320,69 +318,6 @@ static void cmd_can (int argc, char **argv, cli_out_fn out, void *ctx)
 }
 
 //-------------------------------------------------------------------------------------------------------------------
-// FRAM 存储验证命令 fram w <addr> <b0..b5> / fram r <addr> <len>
-//-------------------------------------------------------------------------------------------------------------------
-static void cmd_fram (int argc, char **argv, cli_out_fn out, void *ctx)
-{
-    uint8_t buf[32];
-    uint32_t addr, len;
-    int i, n;
-
-    if(0 == devices_storage_capacity())
-    {
-        out("storage unavailable\r\n", ctx);
-        return;
-    }
-    if((argc >= 4) && (0 == strcmp(argv[1], "w")))
-    {
-        addr = strtoul(argv[2], NULL, 0);
-        n = argc - 3;
-        if(n > (int)sizeof(buf))
-        {
-            n = (int)sizeof(buf);
-        }
-        for(i = 0; i < n; i ++)
-        {
-            buf[i] = (uint8_t)strtoul(argv[3 + i], NULL, 0);
-        }
-        if(0 == devices_storage_write(addr, buf, (uint32_t)n))
-        {
-            cli_printf(out, ctx, "wrote %d byte(s) @0x%lX\r\n", n, (unsigned long)addr);
-        }
-        else
-        {
-            out("write failed (range/init?)\r\n", ctx);
-        }
-        return;
-    }
-    if((argc >= 4) && (0 == strcmp(argv[1], "r")))
-    {
-        addr = strtoul(argv[2], NULL, 0);
-        len  = strtoul(argv[3], NULL, 0);
-        if((0 == len) || (len > sizeof(buf)))
-        {
-            out("len must be 1-32\r\n", ctx);
-            return;
-        }
-        if(0 == devices_storage_read(addr, buf, len))
-        {
-            cli_printf(out, ctx, "@0x%lX:", (unsigned long)addr);
-            for(i = 0; i < (int)len; i ++)
-            {
-                cli_printf(out, ctx, " %02X", buf[i]);
-            }
-            out("\r\n", ctx);
-        }
-        else
-        {
-            out("read failed (range/init?)\r\n", ctx);
-        }
-        return;
-    }
-    out("usage: fram w <addr> <b0..b5> | fram r <addr> <len>\r\n", ctx);
-}
-
-//-------------------------------------------------------------------------------------------------------------------
 // 内部 Flash 原始服务验证命令 flash r/w/e
 // w/e 为破坏性操作 仅限本地调试串口 TCP 前端明文无认证 予以拒绝 (前端判别同 cmd_exit)
 //-------------------------------------------------------------------------------------------------------------------
@@ -493,7 +428,6 @@ static const cli_cmd_t cli_cmds[] =
     {"quit",   cmd_exit},
     {"plca",   cmd_plca},
     {"can",    cmd_can},
-    {"fram",   cmd_fram},
     {"flash",  cmd_flash},
 };
 

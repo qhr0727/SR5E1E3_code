@@ -2,13 +2,28 @@
 
 [工程概览](../README.md) · [构建与移植](../PORTING.md)
 
-本目录负责 FreeRTOS 任务、lwIP 网络接口和命令行。应用从 [devices.h](../device_code/devices.h) 获取网卡与存储服务，通过 [hal_board.h](../protocol_code/hal_board.h) 访问控制台、LED、系统时间和逻辑 CAN 通道。具体器件和引脚由下层选择。
+## 当前固件入口
 
-## 启动与任务
+在父仓根目录执行 `make all BOARD=SR5E1E3`。单板产物固定在 `SR5E1E3/build/sr5e1/Config/core1/Debug/`。
 
-1. 固件入口在父仓。下列板级演示任务仍保留，由应用按需启动。
-2. [rtos_demo.c](rtos_demo.c) 的 `rtos_demo_start()` 创建 LED 和日志任务，调用 `net_stack_start()` 后启动调度器。
-3. [net_stack.c](net_stack.c) 始终创建 `net_task`。存在网卡后端时才启动 lwIP、UDP 回显和远程 CLI。网卡硬件初始化在调度器启动后由 `net_task` 执行，允许复位流程使用任务延时。
+父仓 [main.c](../../src/main.c) 显式调用两个独立的初始化入口。移除对应调用并重新构建即可停用该项。
+
+- [Lan8651SpiTest_Init()](../../app/labs/lan8651_spi_test.c) 在调度前绑定逻辑 SPI 通道、创建静态任务。调度后，任务执行 MAC-PHY 复位、TC6 初始化和多次器件 ID 读取。此验证无需网络对端。
+- [devices_storage_init()](../device_code/devices.c) 只准备片内 Data Flash 存储服务，独立于 LAN8651。
+
+LAN8651 通过父仓 [SPI Driver](../../drivers/include/spi.h) 访问 [Board 表](../../bsp/board/zfevb_sr5e1e3/board_spi_config.h) 逻辑通道 0，对应 SPI4。TX 和 RX 默认都使用中断，可在板表中分别指定空闲 DMA2 通道。SDK 管理 DMA1，父仓 HAL 管理 DMA2。
+
+静态任务 `LanSpi` 的优先级为 2，栈深度为 1024 字。TC6 初始化成功后，任务读取 3 次 DEVID，确认结果一致且非全零、非全一，通过 HOST 串口上报结果后退出。日志中的 `TC6 init failed`、`ID read failed` 和 `invalid or unstable ID` 分别表示初始化失败、寄存器读取失败和 ID 无效或不一致。
+
+**默认入口不启动下文的单板演示任务、lwIP、串口 CLI 或 TCP CLI。** SPI 验收以 TC6 初始化结果、器件 ID 和总线波形为准。
+
+## 板级演示任务
+
+本目录保留 FreeRTOS 演示任务、lwIP 网络接口和命令行。网络演示从 [devices.h](../device_code/devices.h) 获取 T1S 操作表，通过 [hal_board.h](../protocol_code/hal_board.h) 访问控制台、LED、时间和 CAN 通道。
+
+1. 集成完整演示时，先初始化演示所需的平台、串口、RGB PWM 和逻辑 SPI 通道，避免测试任务和网络任务重复初始化同一个 MAC-PHY。
+2. [rtos_demo.c](rtos_demo.c) 中的 `rtos_demo_start()` 创建 LED 和日志任务，调用 `net_stack_start()` 后自行启动调度器。共用入口与板级演示只应由一方启动调度器。
+3. [net_stack.c](net_stack.c) 创建 `net_task` 并接入 lwIP、UDP 回显和远程 CLI。网卡硬件初始化在调度器启动后执行，复位流程可以使用任务延时。
 
 | 任务 | 优先级 | 栈深度（字） | 工作内容 |
 | --- | --- | --- | --- |
@@ -28,7 +43,7 @@
 - **初始化**　`devices_net()` 提供 T1S 操作表。初始化失败后等待 1 s 再试，等待期间继续轮询串口。成功后通过 `tcpip_callback()` 在 lwIP 核心线程设置链路，触发免费 ARP。
 - **接收**　`net_task` 用 `t1s_wait_event()` 等待中断，超时 1 ms。`netif_rx_feed()` 循环调用 `t1s_receive()`，把帧复制到 `pbuf` 并交给 `tcpip_input()`。投递失败时释放缓冲，分配失败时累加 `rx_alloc_drop`。
 - **发送**　lwIP 调用 `netif_linkoutput()`，把 `pbuf` 链复制到连续缓冲后调用 `t1s_transmit()`。接口 MTU 为 1500 字节，帧缓冲上限由 `T1S_MAX_FRAME_SIZE` 定义。
-- **禁用网卡**　`net_task` 每个节拍轮询一次串口。未启用或尚未就绪时，`net` 和 `plca` 返回 `network unavailable`。
+- **设备未就绪**　网络任务在重试间隔中轮询串口。初始化成功前，`net` 和 `plca` 返回 `network unavailable`。
 
 ## CLI 输入与命令
 
@@ -41,7 +56,7 @@
 | 提交 | CR 或 LF，建议只发一个 | CR 或 LF，CR LF 和 CR NUL 均合并为一次提交 |
 | 退格 | BS（`08`）、DEL（`7F`） | BS、DEL、Telnet IAC EC（`FF F7`） |
 
-TCP 服务一次处理一个会话，过滤 Telnet 选项协商和子协商。当前远程命令明文传输且没有认证，可执行复位和写入操作，建议仅在隔离的调试网络开放。Data Flash 破坏性命令 `flash w/e` 仅限本地串口，TCP 前端执行时返回拒绝提示。
+TCP 服务一次处理一个会话，过滤 Telnet 选项协商和子协商。当前远程命令明文传输且没有认证，可执行复位及 CAN 发送等操作，建议仅在隔离的调试网络开放。原始 `flash` 命令要求片内存储已就绪。`flash w` 和 `flash e` 仅限本地串口，TCP 前端会拒绝。擦除会清空整个 16 KiB 块，请只在已备份的专用测试区操作。
 
 | 输入 | 作用与限制 |
 | --- | --- |
@@ -53,13 +68,12 @@ TCP 服务一次处理一个会话，过滤 Telnet 选项协商和子协商。�
 | `plca`、`plca on 1 8`、`plca off` | 查询诊断、按节点 ID 和节点数启用 PLCA、请求切回 CSMA/CD。关闭后按[器件指南](../device_code/README.md)核对使能位 |
 | `can send 0x123 0x11 0x22` | 发送经典 CAN 标准帧，ID 和数据可用十进制或 `0x` 前缀 |
 | `can rx 100` | 等待一帧，省略超时参数时默认 100 ms |
-| `fram r 0x20 4`、`fram w <地址> <字节...>` | 读取 1 到 32 字节或写入测试区。未启用或未就绪时返回 `storage unavailable` |
 | `flash r <地址> <长度>` | 读 Data Flash 原始服务，1 到 32 字节，两个前端均可用 |
-| `flash w <地址> <字节...>`、`flash e <块 0-3>` | 写/擦 Data Flash，**仅限本地串口**。写入须先擦除对应块，未擦除页写入失败 |
+| `flash w <地址> <字节...>`、`flash e <块 0-3>` | 写/擦 Data Flash，**仅限本地串口**。写入须先擦除对应块，原始写入不自动擦除 |
 | `exit`、`quit` | 断开当前 TCP 会话，串口保持打开 |
 | `reboot` | 请求板级复位，执行前确认测试台允许复位 |
 
-**参数上限**　`CLI_MAX_ARGS` 为 8，计入命令名、子命令和地址或 ID 后，`can send`、`fram w` 和 `flash w` 每次实际最多接收 5 个数据字节。当前帮助给出的上限偏高，多余参数会被忽略。
+**参数上限**　`CLI_MAX_ARGS` 为 8，计入命令名、子命令和地址或 ID 后，`can send` 和 `flash w` 每次实际最多接收 5 个数据字节。当前帮助给出的上限偏高，多余参数会被忽略。
 
 ## 添加命令或任务
 
@@ -78,10 +92,10 @@ static void cmd_ping(int argc, char **argv, cli_out_fn out, void *ctx)
 
 1. 在注册表增加 `{"ping", cmd_ping},`，同步更新 `cmd_help()`。结果通过 `out()` 或 `cli_printf()` 返回到发起命令的终端。
 2. 在处理函数中校验参数个数、数值范围和设备状态。串口命令在网络收帧任务执行，长耗时操作宜通过队列交给独立任务，入队时复制所需数据。
-3. 新任务的源文件加入根 [Makefile](../Makefile) 的 `APP_SRCS`。在 `rtos_demo_start()` 中创建任务并检查 `xTaskCreate()` 的返回值。周期任务可参考 `rtos_led_task()` 的 `vTaskDelayUntil()`。
+3. 新任务的源文件加入单板 [Makefile](../Makefile) 的 `APP_SRCS`。在 `rtos_demo_start()` 中创建任务并检查 `xTaskCreate()` 的返回值。周期任务可参考 `rtos_led_task()` 的 `vTaskDelayUntil()`。
 4. 通过 `ps` 和 `free` 检查负载下的栈与堆余量。增加任务数量时留意 `cmd_ps()` 的固定 512 字节缓冲，`vTaskList()` 没有长度参数。
 
-## 联调检查
+## 完整演示的联调检查
 
 1. 串口设置为 460800、8N1。观察启动日志和心跳，用 `ver` 确认固件，再用 `uptime` 检查计时。
 2. 在同一网段执行 `ping 192.168.1.100`。向 UDP 5000 发送短报文并核对回包，再用 Telnet 客户端连接 TCP 23。若失败，先从串口检查 `net`、`plca` 和初始化重试日志。

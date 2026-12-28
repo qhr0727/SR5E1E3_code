@@ -1,8 +1,8 @@
 /*
  * flash_backend.h
  *
- * devices_storage_* 的内部 Flash 后端 (仅 WITH_FLASH=1 编译)
- * 基于 flash_storage 服务自动管理读-改-擦-写 应用侧按字节地址读写 语义与 FRAM 一致
+ * devices_storage_* 的内部 Flash 后端
+ * 基于 flash_storage 服务自动管理读-改-擦-写 应用侧按字节地址读写
  * 定位为低频配置/状态存储: 16KB 擦除粒度带来写放大与掉电风险窗口
  */
 

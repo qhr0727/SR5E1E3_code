@@ -88,9 +88,9 @@
 	 GPIO_MODE_SAFESELR_DISABLED |                  \
 	 GPIO_MODE_SAFEVALR_LOW)
 
-#define ENCODER1_CS_G8 gpio_iopack(GPIO_PORT_G, GPIO_PIN_8) /* PG[8] */
-#define ENCODER1_CS_G8_CFG                          \
-	(GPIO_MODE_MODER_OUTPUT |                       \
+#define SPI4_CS_G8 gpio_iopack(GPIO_PORT_G, GPIO_PIN_8) /* PG[8] */
+#define SPI4_CS_G8_CFG                              \
+	(GPIO_MODE_MODER_INPUT |                        \
 	 GPIO_MODE_OTYPER_PUSHPULL |                    \
 	 GPIO_MODE_OSPEEDR_VERYHIGH |                   \
 	 GPIO_MODE_PUPDR_PULLUP |                       \
@@ -112,9 +112,9 @@
 	 GPIO_MODE_SAFESELR_DISABLED |                  \
 	 GPIO_MODE_SAFEVALR_LOW)
 
-#define LCD_RST_G6 gpio_iopack(GPIO_PORT_G, GPIO_PIN_6) /* PG[6] */
-#define LCD_RST_G6_CFG                              \
-	(GPIO_MODE_MODER_OUTPUT |                       \
+#define SPI4_MISO_G6 gpio_iopack(GPIO_PORT_G, GPIO_PIN_6) /* PG[6] */
+#define SPI4_MISO_G6_CFG                            \
+	(GPIO_MODE_MODER_INPUT |                        \
 	 GPIO_MODE_OTYPER_PUSHPULL |                    \
 	 GPIO_MODE_OSPEEDR_VERYHIGH |                   \
 	 GPIO_MODE_PUPDR_PULLUP |                       \
@@ -196,20 +196,20 @@
 	 GPIO_MODE_SAFESELR_DISABLED |                  \
 	 GPIO_MODE_SAFEVALR_LOW)
 
-#define MOTOR1_RUN_LED_I0 gpio_iopack(GPIO_PORT_I, GPIO_PIN_0) /* PI[0] */
-#define MOTOR1_RUN_LED_I0_CFG                       \
-	(GPIO_MODE_MODER_OUTPUT |                       \
+#define NET_IRQ_I0 gpio_iopack(GPIO_PORT_I, GPIO_PIN_0) /* PI[0] */
+#define NET_IRQ_I0_CFG                              \
+	(GPIO_MODE_MODER_INPUT |                        \
 	 GPIO_MODE_OTYPER_PUSHPULL |                    \
 	 GPIO_MODE_OSPEEDR_VERYHIGH |                   \
-	 GPIO_MODE_PUPDR_FLOATING |                     \
+	 GPIO_MODE_PUPDR_PULLUP |                       \
 	 GPIO_MODE_AFR(0U) |                            \
 	 GPIO_MODE_IHYSTR_CMOS |                        \
 	 GPIO_MODE_TRIGENR_IN_ENABLED |                 \
 	 GPIO_MODE_SAFESELR_DISABLED |                  \
 	 GPIO_MODE_SAFEVALR_LOW)
 
-#define MOTOR2_RUN_LED_I1 gpio_iopack(GPIO_PORT_I, GPIO_PIN_1) /* PI[1] */
-#define MOTOR2_RUN_LED_I1_CFG                       \
+#define NET_RESET_I1 gpio_iopack(GPIO_PORT_I, GPIO_PIN_1) /* PI[1] */
+#define NET_RESET_I1_CFG                            \
 	(GPIO_MODE_MODER_OUTPUT |                       \
 	 GPIO_MODE_OTYPER_PUSHPULL |                    \
 	 GPIO_MODE_OSPEEDR_VERYHIGH |                   \
@@ -474,8 +474,8 @@
 
 
 /*--------------------- SPI4 pins definitions ---------------------*/
-#define LCD_SPI_SCK_G5 gpio_iopack(GPIO_PORT_G, GPIO_PIN_5) /* PG[5] */
-#define LCD_SPI_SCK_G5_CFG                          \
+#define SPI4_SCK_G5 gpio_iopack(GPIO_PORT_G, GPIO_PIN_5) /* PG[5] */
+#define SPI4_SCK_G5_CFG                             \
 	(GPIO_MODE_MODER_ALTERNATE |                    \
 	 GPIO_MODE_OTYPER_PUSHPULL |                    \
 	 GPIO_MODE_OSPEEDR_VERYHIGH |                   \
@@ -486,8 +486,8 @@
 	 GPIO_MODE_SAFESELR_DISABLED |                  \
 	 GPIO_MODE_SAFEVALR_LOW)
 
-#define LCD_SPI_MOSI_G7 gpio_iopack(GPIO_PORT_G, GPIO_PIN_7) /* PG[7] */
-#define LCD_SPI_MOSI_G7_CFG                         \
+#define SPI4_MOSI_G7 gpio_iopack(GPIO_PORT_G, GPIO_PIN_7) /* PG[7] */
+#define SPI4_MOSI_G7_CFG                            \
 	(GPIO_MODE_MODER_ALTERNATE |                    \
 	 GPIO_MODE_OTYPER_PUSHPULL |                    \
 	 GPIO_MODE_OSPEEDR_VERYHIGH |                   \
@@ -766,17 +766,17 @@ __STATIC_INLINE void Config_init(void) {
 	gpio_set_pin_mode(SOFT_IIC_SDA_E8, SOFT_IIC_SDA_E8_CFG);
 	gpio_set_pin_mode(WIRLESS_RST_A9, WIRLESS_RST_A9_CFG);
 	gpio_set_pin_mode(WIRLESS_RTS_B1, WIRLESS_RTS_B1_CFG);
-	gpio_set_pin_mode(ENCODER1_CS_G8, ENCODER1_CS_G8_CFG);
+	gpio_set_pin_mode(SPI4_CS_G8, SPI4_CS_G8_CFG);
 	gpio_set_pin_mode(ENCODER2_CS_G12, ENCODER2_CS_G12_CFG);
-	gpio_set_pin_mode(LCD_RST_G6, LCD_RST_G6_CFG);
+	gpio_set_pin_mode(SPI4_MISO_G6, SPI4_MISO_G6_CFG);
 	gpio_set_pin_mode(LCD_DC_H1, LCD_DC_H1_CFG);
 	gpio_set_pin_mode(LCD_CS_H12, LCD_CS_H12_CFG);
 	gpio_set_pin_mode(USER_KEY_C7, USER_KEY_C7_CFG);
 	gpio_set_pin_mode(USER_KEY_C8, USER_KEY_C8_CFG);
 	gpio_set_pin_mode(USER_KEY_C9, USER_KEY_C9_CFG);
 	gpio_set_pin_mode(USER_KEY_C10, USER_KEY_C10_CFG);
-	gpio_set_pin_mode(MOTOR1_RUN_LED_I0, MOTOR1_RUN_LED_I0_CFG);
-	gpio_set_pin_mode(MOTOR2_RUN_LED_I1, MOTOR2_RUN_LED_I1_CFG);
+	gpio_set_pin_mode(NET_IRQ_I0, NET_IRQ_I0_CFG);
+	gpio_set_pin_mode(NET_RESET_I1, NET_RESET_I1_CFG);
 	gpio_set_pin_mode(MOTOR1_ERR_LED_I2, MOTOR1_ERR_LED_I2_CFG);
 	gpio_set_pin_mode(MOTOR2_ERR_LED_I4, MOTOR2_ERR_LED_I4_CFG);
 	gpio_set_pin_mode(MOTOR1_BREAK_I3, MOTOR1_BREAK_I3_CFG);
@@ -811,8 +811,8 @@ __STATIC_INLINE void Config_init(void) {
 	gpio_set_pin_mode(ENCODER_SPI_MOSI_F3, ENCODER_SPI_MOSI_F3_CFG);
 
 	/* SPI4 */
-	gpio_set_pin_mode(LCD_SPI_SCK_G5, LCD_SPI_SCK_G5_CFG);
-	gpio_set_pin_mode(LCD_SPI_MOSI_G7, LCD_SPI_MOSI_G7_CFG);
+	gpio_set_pin_mode(SPI4_SCK_G5, SPI4_SCK_G5_CFG);
+	gpio_set_pin_mode(SPI4_MOSI_G7, SPI4_MOSI_G7_CFG);
 
 	/* CAN1 */
 	gpio_set_pin_mode(CAN1_RX_A4, CAN1_RX_A4_CFG);

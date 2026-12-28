@@ -53,9 +53,9 @@ GPIO {
         SFV1 = 'Low'
     ;
     
-    inout GPIO6_8 -> E7_132 as ENCODER1_CS_G8
+    inout GPIO6_8 -> E7_132 as SPI4_CS_G8
     IO
-        MODER8 = 'Output',
+        MODER8 = 'Input',
         OT8 = 'PushPull',
         OSPEEDR8 = 'VeryHigh',
         PUPDR8 = 'PullUp',
@@ -78,9 +78,9 @@ GPIO {
         SFV12 = 'Low'
     ;
     
-    inout GPIO6_6 -> E7_130 as LCD_RST_G6
+    inout GPIO6_6 -> E7_130 as SPI4_MISO_G6
     IO
-        MODER6 = 'Output',
+        MODER6 = 'Input',
         OT6 = 'PushPull',
         OSPEEDR6 = 'VeryHigh',
         PUPDR6 = 'PullUp',
@@ -164,19 +164,19 @@ GPIO {
         SFV10 = 'Low'
     ;
     
-  inout GPIO8_0 -> E7_164 as MOTOR1_RUN_LED_I0
+  inout GPIO8_0 -> E7_164 as NET_IRQ_I0
   IO
-      MODER0 = 'Output',
+      MODER0 = 'Input',
       OT0 = 'PushPull',
       OSPEEDR0 = 'VeryHigh',
-      PUPDR0 = 'Floating',
+      PUPDR0 = 'PullUp',
       AFRL0 = 0,
       IHYSTR0 = 'CMOS',
       TR0 = 'Enable',
       SFS0 = 'Disabled',
       SFV0 = 'Low'
   ;
-  inout GPIO8_1 -> E7_165 as MOTOR2_RUN_LED_I1
+  inout GPIO8_1 -> E7_165 as NET_RESET_I1
   IO
       MODER1 = 'Output',
       OT1 = 'PushPull',
@@ -450,7 +450,7 @@ SPI2 {
 }
 
 SPI4 {
-    out SPI4_SCK_AFO_SCKO -> E7_129 as LCD_SPI_SCK_G5
+    out SPI4_SCK_AFO_SCKO -> E7_129 as SPI4_SCK_G5
     IO
         MODER5 = 'Alternate',
         OT5 = 'PushPull',
@@ -462,7 +462,7 @@ SPI4 {
         SFS5 = 'Disabled',
         SFV5 = 'Low'
     ;
-    out SPI4_MOSI_AFO_MOSI_SD -> E7_131 as LCD_SPI_MOSI_G7
+    out SPI4_MOSI_AFO_MOSI_SD -> E7_131 as SPI4_MOSI_G7
     IO
         MODER7 = 'Alternate',
         OT7 = 'PushPull',

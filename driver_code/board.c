@@ -2,8 +2,11 @@
 #include "hal_board.h"
 
 #include <stdio.h>
+#include <exti.h>
+#include <gpio.h>
+#include <irq.h>
 #include <osal.h>
-#include "bsp_board_devices.h"
+#include "Config.h"
 #include "uart_protocol.h"
 #include "system_init.h"
 #include "can_config.h"
@@ -80,18 +83,18 @@ int hal_net_io_init(void (*on_irq)(void))
         return -1;
     }
 
-    gpio_set_pin_mode(BSP_NETWORK_RESET_PIN, GPIO_MODE_MODER_OUTPUT | GPIO_MODE_OTYPER_PUSHPULL |
+    gpio_set_pin_mode(NET_RESET_I1, GPIO_MODE_MODER_OUTPUT | GPIO_MODE_OTYPER_PUSHPULL |
                       GPIO_MODE_OSPEEDR_VERYHIGH | GPIO_MODE_PUPDR_FLOATING |
                       GPIO_MODE_IHYSTR_CMOS | GPIO_MODE_TRIGENR_IN_DISABLED |
                       GPIO_MODE_SAFESELR_DISABLED | GPIO_MODE_SAFEVALR_LOW);
     hal_net_reset(false);
 
-    gpio_set_pin_mode(BSP_NETWORK_IRQ_PIN, GPIO_MODE_MODER_INPUT | GPIO_MODE_PUPDR_PULLUP |
+    gpio_set_pin_mode(NET_IRQ_I0, GPIO_MODE_MODER_INPUT | GPIO_MODE_PUPDR_PULLUP |
                       GPIO_MODE_IHYSTR_CMOS | GPIO_MODE_TRIGENR_IN_ENABLED |
                       GPIO_MODE_SAFESELR_DISABLED | GPIO_MODE_SAFEVALR_LOW);
-    exti_set_line(BSP_NETWORK_IRQ_LINE, EXTI_MODE_INTERRUPT, EXTI_TRIGGER_FALLING);
-    exti_set_port(BSP_NETWORK_IRQ_LINE, BSP_NETWORK_IRQ_PORT);
-    exti_set_irq(BSP_NETWORK_IRQ_LINE, BSP_NETWORK_IRQ_PRIORITY, on_irq);
+    exti_set_line(EXTI_LINE_0, EXTI_MODE_INTERRUPT, EXTI_TRIGGER_FALLING);
+    exti_set_port(EXTI_LINE_0, EXTI_PORT_I);
+    exti_set_irq(EXTI_LINE_0, IRQ_PRIORITY_6, on_irq);
     return 0;
 }
 
@@ -99,15 +102,15 @@ void hal_net_reset(bool asserted)
 {
     if (asserted)
     {
-        gpio_clear_pin(BSP_NETWORK_RESET_PIN);
+        gpio_clear_pin(NET_RESET_I1);
     }
     else
     {
-        gpio_set_pin(BSP_NETWORK_RESET_PIN);
+        gpio_set_pin(NET_RESET_I1);
     }
 }
 
 bool hal_net_irq_level(void)
 {
-    return gpio_read_pin(BSP_NETWORK_IRQ_PIN) != 0U;
+    return gpio_read_pin(NET_IRQ_I0) != 0U;
 }

@@ -98,6 +98,7 @@ IRQ_HANDLER(IRQ_DMA1_ST4_HANDLER);
 IRQ_HANDLER(IRQ_DMA1_ST5_HANDLER);
 IRQ_HANDLER(IRQ_DMA1_ST6_HANDLER);
 IRQ_HANDLER(IRQ_DMA1_ST7_HANDLER);
+#if !defined(SR5E1_DMA1_SDK)
 IRQ_HANDLER(IRQ_DMA2_ST0_HANDLER);
 IRQ_HANDLER(IRQ_DMA2_ST1_HANDLER);
 IRQ_HANDLER(IRQ_DMA2_ST2_HANDLER);
@@ -106,6 +107,7 @@ IRQ_HANDLER(IRQ_DMA2_ST4_HANDLER);
 IRQ_HANDLER(IRQ_DMA2_ST5_HANDLER);
 IRQ_HANDLER(IRQ_DMA2_ST6_HANDLER);
 IRQ_HANDLER(IRQ_DMA2_ST7_HANDLER);
+#endif
 
 /*===========================================================================*/
 /* Module local functions.                                                   */
@@ -255,6 +257,7 @@ IRQ_HANDLER(IRQ_DMA1_ST7_HANDLER) {
     IRQ_EPILOGUE();
 }
 
+#if !defined(SR5E1_DMA1_SDK)
 /**
  * @brief   DMA2 stream 0 ISR.
  *
@@ -366,6 +369,7 @@ IRQ_HANDLER(IRQ_DMA2_ST7_HANDLER) {
 
     IRQ_EPILOGUE();
 }
+#endif
 
 /*===========================================================================*/
 /* Module exported functions.                                                */
@@ -395,6 +399,15 @@ const dma_descriptor_t *dma_stream_take(uint32_t id, uint32_t irq_prio,
         return NULL;
     }
 
+#if defined(SR5E1_DMA1_SDK)
+    /* DMA2 and its vectors are owned by the parent HAL, including for ANY. */
+    if (sid >= DMA2_STREAM0_ID) {
+        return NULL;
+    }
+    if (eid >= DMA2_STREAM0_ID) {
+        eid = DMA1_STREAM7_ID;
+    }
+#endif
     for (unsigned i = sid; i <= eid; i++) {
         uint32_t stream_msk = (1UL << i);
         if ((dma.taken & stream_msk) == 0U) {
@@ -447,12 +460,15 @@ void dma_stream_free(const dma_descriptor_t *ddp) {
     if ((dma.taken & 0x000000FFU) == 0U) {
         clock_disable_DMA1();
     }
+#if !defined(SR5E1_DMA1_SDK)
+    /* The parent may still be using DMA2 and the shared DMAMUX1 clock. */
     if ((dma.taken & 0x0000FF00U) == 0U) {
         clock_disable_DMA2();
     }
     if (dma.taken == 0U) {
         clock_disable_DMAMUX1();
     }
+#endif
 }
 
 void dma_stream_set_callback(const dma_descriptor_t *ddp, dma_callback_t cb,

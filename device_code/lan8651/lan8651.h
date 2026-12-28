@@ -14,7 +14,6 @@
 /*------------------------------------------------------------------*/
 /* 用户配置 (板级默认值 调用处经 t1s_config_t 传入实际参数)           */
 /*------------------------------------------------------------------*/
-#define LAN8651_SPI_MAX_HZ          15000000U
 #define LAN8651_SPI_TIMEOUT_MS      20U                                     // 每次 TC6 总线事务
 
 #define LAN8651_PLCA_ENABLE         0                                       // 0=CSMA/CD 1=PLCA 必须与对端适配器模式一致
@@ -52,7 +51,7 @@
 /* API 返回值统一 0 成功 -1 失败                                      */
 /*------------------------------------------------------------------*/
 int lan8651_init        (const uint8_t mac[6], uint8_t plca_enable,
-                         uint8_t node_id, uint8_t node_count);              // BSP + 硬复位 + libtc6 官方初始化
+                         uint8_t node_id, uint8_t node_count);              // 配置复位和中断引脚，执行硬复位及 libtc6 初始化
 int lan8651_transmit    (const uint8_t *frame, uint16_t len);               // 发送一帧 (不含 FCS)
 int lan8651_receive     (uint8_t *frame, uint16_t *len);                    // 接收一帧 0 成功 -1 无帧
 int lan8651_wait_event  (uint32_t timeout_ms);                              // 等待 IRQ 并泵协议服务

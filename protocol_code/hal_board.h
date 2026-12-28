@@ -9,7 +9,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "can_protocol.h"
-#include "landtower_hal_spi.h"
 
 typedef enum
 {
@@ -20,10 +19,6 @@ typedef enum
 
 void hal_board_init(void);
 const canp_ops_t *hal_can(void);
-
-/* 逻辑设备与 BSP/bsp_spi_port.c 的引脚表对应，器件驱动按需打开。 */
-#define HAL_SPI_PLATFORM_STORAGE HAL_SPI_INSTANCE_0
-#define HAL_SPI_PLATFORM_NETWORK HAL_SPI_INSTANCE_1
 
 void hal_led_set(hal_led_t led, uint8_t brightness);             /* 0..100 */
 uint32_t hal_console_read(uint8_t *buf, uint32_t len);           /* 非阻塞 返回实际字节数 */

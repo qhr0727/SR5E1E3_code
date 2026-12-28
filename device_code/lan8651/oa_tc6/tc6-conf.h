@@ -44,7 +44,7 @@ extern "C" {
 #define REG_OP_ARRAY_SIZE       (16u)
 #endif
 
-/* 单次 SPI 事务最大块数 限制突发长度约 544B 适配 15MHz PIO SPI */
+/* 每次片选最多传输 8 个 68 字节块，合计 544 字节。 */
 #ifndef TC6_CHUNKS_XACT
 #define TC6_CHUNKS_XACT         (8u)
 #endif
@@ -79,7 +79,7 @@ extern "C" {
 #define CONTROL_PROTECTION      (true)
 #endif
 
-/* PIO SPI 无 DMA 不开缓冲对齐约束 */
+/* 选择 DMA 时，由 SR5E1 SPI port 提供对齐的中转缓冲区。 */
 
 #ifdef __cplusplus
 }
