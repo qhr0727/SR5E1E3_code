@@ -61,7 +61,7 @@ int send_status(uint8_t status)
 
 ## Data Flash 存储
 
-父仓 [main.c](../../src/main.c) 单独调用 [devices_storage_init()](../device_code/devices.c) 使片内存储就绪。移除该调用即可停用存储初始化。平台 [flash_config.c](../driver_code/flash_config.c) 通过 SDK C55 SSD 初始化并解锁 4 个数据块，数据区起始地址为 `0x08F00000`，共 64 KiB。`addr` 表示区内偏移。
+父仓 [main.c](../../src/main.c) 默认不初始化片内存储。需要使用存储服务时，显式调用 [devices_storage_init()](../device_code/devices.c)。平台 [flash_config.c](../driver_code/flash_config.c) 通过 SDK C55 SSD 初始化并解锁 4 个数据块，数据区起始地址为 `0x08F00000`，共 64 KiB。`addr` 表示区内偏移。
 
 - [flash_storage.h](flash_storage.h) 提供原始读写和擦除接口。每块 16 KiB，块号 0～3。写入前须先擦除。写入按 16 字节编程页暂存并逐页校验，页内写入范围外的字节须保持 `0xFF`。SSD 目标地址要求 8 字节对齐，源地址和长度要求 4 字节对齐。
 - `flash_storage_acquire()` 与 `flash_storage_release()` 在同一任务中成对使用。递归互斥锁可覆盖整个复合事务。禁止在 ISR 中访问该服务，擦除操作可能耗时较长。

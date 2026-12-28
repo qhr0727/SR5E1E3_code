@@ -2,14 +2,14 @@
 
 [工程首页](../README.md) · [构建与移植](../PORTING.md) · [协议接口](../protocol_code/README.md) · [板级驱动](../driver_code/README.md)
 
-[devices.mk](devices.mk) 将 LAN8651、Microchip libtc6 和片内 Flash 后端加入单板源码清单。[devices.h](devices.h) 提供 T1S 操作表、默认网络参数和独立的存储服务。两项功能的启动由父仓 [main.c](../../src/main.c) 控制。
+[devices.mk](devices.mk) 将 LAN8651、Microchip libtc6 和片内 Flash 后端加入单板源码清单。[devices.h](devices.h) 提供 T1S 操作表、默认网络参数和独立的存储服务。父仓 [main.c](../../src/main.c) 默认启动 LAN8651 验证，不调用存储初始化接口。
 
 | 初始化入口 | 工作内容 |
 | --- | --- |
 | [Lan8651SpiTest_Init()](../../app/labs/lan8651_spi_test.c) | 绑定逻辑 SPI 通道并创建静态任务。调度后由任务复位 LAN8651、执行 TC6 初始化并重复读取器件 ID |
 | [devices_storage_init()](devices.c) | 顺序调用 `flash_storage_init()` 与 `flash_backend_init()`，准备片内 Data Flash，成功返回 0，失败返回 -1 |
 
-只需移除对应初始化调用即可停用该项。修改后在父仓执行 `make all BOARD=SR5E1E3`，产物固定在 `SR5E1E3/build/sr5e1/Config/core1/Debug/`。默认 SPI 测试不启动单板 lwIP 或 CLI。
+在父仓执行 `make all BOARD=SR5E1E3`，产物固定在 `SR5E1E3/build/sr5e1/Config/core1/Debug/`。默认 SPI 测试不启动单板 lwIP 或 CLI。
 
 ## 器件接口
 
@@ -51,7 +51,7 @@
 - `devices_storage_write()` 使用 4 字节对齐的 16 KiB 静态缓冲区，逐块读取、合并修改、擦除、回写并校验。跨块写入可能在部分块已经写入后失败。
 - `flash_storage_acquire()` 和 `flash_storage_release()` 使用同一把递归事务锁保护完整操作。单板 CLI 的原始 `flash` 命令也使用该服务。
 - **擦除后、回写前掉电可能丢失整块数据。** 即使只改一个字节，也会擦写所在块。重要数据需考虑校验、冗余与恢复。
-- 另行启动单板 CLI 后，可用 `flash r` 读取原始数据。`flash w` 和 `flash e` 仅限本地串口，原始写入前须先擦除对应块。仅在已备份的专用测试区验证。
+- 另行初始化存储服务并启动单板 CLI 后，可用 `flash r` 读取原始数据。`flash w` 和 `flash e` 仅限本地串口，原始写入前须先擦除对应块。仅在已备份的专用测试区验证。
 
 ## 换型号或接入新外设
 

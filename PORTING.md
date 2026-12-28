@@ -1,6 +1,6 @@
 # 构建、移植与验收
 
-[工程首页](README.md) · [驱动与引脚](driver_code/README.md) · [协议与接口](protocol_code/README.md) · [器件与存储](device_code/README.md) · [任务与 CLI](user_code/README.md)
+[工程首页](README.md) · [驱动与引脚](driver_code/README.md) · [协议与接口](protocol_code/README.md) · [片内存储](device_code/README.md) · [RTOS 与网络联调](user_code/README.md)
 
 ## 在父仓构建
 
@@ -18,16 +18,13 @@ make all BOARD=SR5E1E3
 
 [单板 Makefile](Makefile) 通过 `COMMON_ROOT` 和 `vpath` 引入父仓 [main.c](../src/main.c) 及 APP。[platform.mk](driver_code/platform.mk) 选择父仓 SR5E1 HAL、SPI/CAN/UART Drivers 和本板 Board 表，对象文件和依赖文件保存在单板构建目录。单板协议与器件文件分别由 [protocol.mk](protocol_code/protocol.mk) 和 [devices.mk](device_code/devices.mk) 维护。
 
-## 选择启动内容
+## 启动与内存布局
 
-在父仓 [main.c](../src/main.c) 中，平台和父仓应用初始化完成后、启动调度器前依次调用下列入口。停用其中一项时移除该项初始化调用并重新构建即可。
+平台和父仓应用初始化完成后，[main.c](../src/main.c) 调用 [Lan8651App_Init()](../app/lan8651/lan8651_app.c) 绑定逻辑 SPI 通道并创建网络任务。调度器由父仓入口启动。随后任务复位 LAN8651，执行 TC6 初始化，持续向 lwIP 投递收到的帧。默认入口不初始化片内 Data Flash。
 
-| 初始化调用 | 调度前 | 调度后 |
-| --- | --- | --- |
-| [devices_storage_init()](device_code/devices.c) | 初始化片内 Data Flash 服务，检查容量与块大小 | 任务可通过 `devices_storage_*` 访问数据区 |
-| [Lan8651SpiTest_Init()](../app/labs/lan8651_spi_test.c) | 绑定逻辑 SPI 通道并创建静态测试任务 | 任务复位 LAN8651，执行 TC6 初始化并重复读取器件 ID |
+[单板 Makefile](Makefile) 的 `LAN8651_SRCS` 从父仓 [app/lan8651](../app/lan8651/) 引入应用、协议、TC6 和 TCP 诊断。单板维护 [lwIP 配置](protocol_code/lwip/port/lwipopts.h)、FreeRTOS 钩子和 [板级辅助引脚](driver_code/board.c)。网卡初始化只由父仓 APP 发起。
 
-SPI 测试独立于完整网络演示。默认入口不运行 lwIP、UDP 回显或单板 CLI。板级演示入口 `rtos_demo_start()` 会自行启动调度器，集成时避免与共用入口重复启动调度器、重复初始化网卡或占用同一串口。
+[FreeRTOSConfig.h](FreeRTOS/config/FreeRTOSConfig.h) 配置 48 KiB 的 FreeRTOS 堆，由 `heap_4.c` 在 SRAM1 分配。lwIP 的动态内存与 FreeRTOS 共用此堆。SPI DMA 缓冲区也位于 SRAM1。
 
 ## SPI4、片选与中断
 
@@ -53,7 +50,7 @@ TX 和 RX 可独立选中断或 DMA。变更时只需修改板表并重新构建
 3. 在目标板表描述 SPI 实例和引脚，在对应芯片 PORT 实现 [hal_spi.h](../bsp/hal/include/hal_spi.h) 和 [hal_dma.h](../bsp/hal/include/hal_dma.h)。保持每次事务一个 CS 周期。确认完成、超时和错误恢复时硬件对缓冲区的所有权。变更引脚时同步核对 [Config.gpio](Config.gpio)、[生成配置](src-gen/Config.h) 和实板接线。
 4. 实现 [UART 接口](protocol_code/uart_protocol.h) 和 [CAN 操作表](protocol_code/can_protocol.h)，检查波特率、过滤、接收队列及超时。原板使用 UART3（460800、8N1）和 CAN1（经典 CAN，默认 1 Mbit/s）。控制台读取应返回实际字节数，超时为零时立即返回。
 5. 实现 [Data Flash 服务](protocol_code/flash_storage.h)，检查数据区基址、解锁、块布局和编程对齐。SR5E1 使用 4 个 16 KiB 块和 16 字节编程页。底层 SSD 要求目标地址 8 字节对齐，源地址和长度 4 字节对齐。事务锁应覆盖完整的读、改、擦、写过程。
-6. 更换网卡时实现 [t1s_ops_t](protocol_code/t1s_protocol.h)，核对 MAC、PLCA 默认值和硬件复位时序。以太网帧不含 FCS，最大长度 1536 字节。Microchip 特有的芯片识别和校准逻辑见 [oa_tc6](device_code/lan8651/oa_tc6/LICENSE-NOTE.md)。更换任务调度环境时核对队列、信号量、任务静态分配和 1 ms 节拍换算。
+6. 更换网卡时在父仓 [LAN8651 APP](../app/lan8651/) 核对 MAC、PLCA 参数、硬件复位时序以及 lwIP 帧接口。芯片识别和校准逻辑见 [Microchip libtc6](../app/lan8651/oa_tc6/libtc6/)。更换调度环境时核对队列、信号量、任务分配、1 ms 节拍换算和 [lwIP 系统适配](protocol_code/lwip/port/sys_arch.c)。
 
 ## 构建后检查
 
@@ -62,15 +59,15 @@ TX 和 RX 可独立选中断或 DMA。变更时只需修改板表并重新构建
 ```powershell
 $debug = 'SR5E1E3/build/sr5e1/Config/core1/Debug'
 arm-none-eabi-nm.exe --defined-only "$debug/fireware.elf" |
-    Select-String ' (Lan8651SpiTest_Init|Spi_InitHardware|Spi_Transfer|devices_storage_init|TC6_Init|Vector110|Vector120|Vector124)$'
+    Select-String ' (Lan8651App_Init|Lan8651Cli_Task|Spi_InitHardware|Spi_Transfer|TC6_Init|tcpip_input|ucHeap|Vector110|Vector120|Vector124)$'
 ```
 
-结合 `fireware.map` 检查 SPI4、DMA1 和 DMA2 向量的实际提供者，以及静态任务栈、SPI 缓冲区和 Flash 块缓冲区的 RAM 占用。未引用代码可能被链接器裁剪，开启链接时优化后符号也可能被内联。检查相应目标旁的 `.d` 文件，确认协议层不依赖芯片私有头或具体器件，SPI Driver 使用父仓的 `spi.h`，HAL 不依赖 FreeRTOS。
+结合 `fireware.map` 检查 SPI4、DMA1 和 DMA2 向量的实际提供者，确认 `ucHeap`、静态任务栈、lwIP 池和 SPI 缓冲区的 RAM 占用。未引用代码可能被链接器裁剪，开启链接时优化后符号也可能被内联。检查相应目标旁的 `.d` 文件，确认子仓协议层不依赖芯片私有头或 LAN8651，SPI Driver 使用父仓的 `spi.h`，HAL 不依赖 FreeRTOS。
 
 ## 实板验收
 
-1. 冷启动后观察 UART3 或调试器，确认平台初始化、SPI 绑定、调度器和静态任务依次进入预期阶段。允许复位时再验证暖启动。
-2. 核对 PI1 复位脉宽、PI0 中断、SPI 时钟及 PG8 片选边沿。TC6 初始化成功后，任务连续读取 3 次 DEVID，要求读数一致且非全零、非全一。此项无需网络对端。
-3. 在启用的收发组合下记录完成字节数、错误码和波形。验证超时后片选释放、后续事务恢复，并检查高速传输没有接收溢出。
-4. 单独检查 Flash 就绪状态与容量。写入验证使用已备份的专用测试区，覆盖跨块读写和重启回读，结束后恢复原始数据。初始化成功本身不验证擦写。
-5. 验证 CAN 回环或对端收发。需要联调完整网络、UDP、CLI 或原始 `flash` 命令时，另按 [板级演示说明](user_code/README.md) 检查相应任务和接口。
+1. 冷启动后通过调试器确认平台初始化、SPI 绑定和网络任务的启动顺序。允许复位时再验证暖启动。
+2. 核对 PI1 复位脉宽、PI0 中断、SPI 时钟及 PG8 片选边沿。记录 TC6 初始化结果和器件 ID。
+3. 连接 10BASE-T1S 对端，执行 `ping 192.168.1.100`，核对 UDP 5000 原样回显和 TCP 23 的 `net` 输出。持续发送报文后复查收发、错误和丢包计数。具体操作见[网络联调](user_code/README.md)。
+4. 对中断和选用的 DMA 组合分别记录完成字节数、错误码和波形。验证超时后片选释放、后续事务恢复，并检查高速传输没有接收溢出。再确认 UART、CAN 仍能与对端收发。
+5. 仅在另行启用存储服务时检查 Flash 就绪状态与容量。写入验证使用已备份的专用测试区，覆盖跨块读写和重启回读，结束后恢复原始数据。

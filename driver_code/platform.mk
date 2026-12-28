@@ -122,12 +122,13 @@ include $(STELLAR_E_SDK_BUILD_SYSTEM_DIR)/StellarESDK.mk
 RTOS_INCS := $(FREERTOS_INCS)
 $(TARGET_BUILD_DIR)/protocol_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(RTOS_INCS)
 $(TARGET_BUILD_DIR)/device_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(DEVICE_INCS) $(RTOS_INCS)
-$(TARGET_BUILD_DIR)/user_code/%.o: private C_INCS := $(PROTOCOL_INCS) device_code user_code $(RTOS_INCS)
+$(TARGET_BUILD_DIR)/user_code/%.o: private C_INCS := $(PROTOCOL_INCS) user_code $(COMMON_ROOT)/app $(RTOS_INCS)
 PARENT_APP_OBJS := $(addprefix $(TARGET_BUILD_DIR)/,$(PARENT_APP_SRCS:.c=.o))
 $(PARENT_APP_OBJS): private C_INCS := $(PARENT_APP_INCS) $(RTOS_INCS)
 # Board identity for the shared entry point. All board sources are always built.
 $(TARGET_BUILD_DIR)/main.o: private C_DEFS += BOARD_SR5E1E3
-$(TARGET_BUILD_DIR)/main.o $(TARGET_BUILD_DIR)/app/labs/lan8651_spi_test.o: private C_INCS += device_code protocol_code
+$(addprefix $(TARGET_BUILD_DIR)/,$(LAN8651_SRCS:.c=.o)): private C_INCS += \
+    $(PROTOCOL_INCS) $(COMMON_ROOT)/$(TC6_DIR) $(COMMON_ROOT)/$(TC6_DIR)/libtc6
 
 PARENT_PORT_OBJS := $(addprefix $(TARGET_BUILD_DIR)/,$(PARENT_PORT_SRCS:.c=.o))
 $(PARENT_PORT_OBJS): private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)

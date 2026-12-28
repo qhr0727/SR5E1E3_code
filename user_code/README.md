@@ -6,10 +6,7 @@
 
 在父仓根目录执行 `make all BOARD=SR5E1E3`。单板产物固定在 `SR5E1E3/build/sr5e1/Config/core1/Debug/`。
 
-父仓 [main.c](../../src/main.c) 显式调用两个独立的初始化入口。移除对应调用并重新构建即可停用该项。
-
-- [Lan8651SpiTest_Init()](../../app/labs/lan8651_spi_test.c) 在调度前绑定逻辑 SPI 通道、创建静态任务。调度后，任务执行 MAC-PHY 复位、TC6 初始化和多次器件 ID 读取。此验证无需网络对端。
-- [devices_storage_init()](../device_code/devices.c) 只准备片内 Data Flash 存储服务，独立于 LAN8651。
+父仓 [main.c](../../src/main.c) 在调度前调用 [Lan8651SpiTest_Init()](../../app/labs/lan8651_spi_test.c) 绑定逻辑 SPI 通道、创建静态任务。调度后，任务执行 MAC-PHY 复位、TC6 初始化和多次器件 ID 读取。此验证无需网络对端，也不初始化片内 Data Flash。
 
 LAN8651 通过父仓 [SPI Driver](../../drivers/include/spi.h) 访问 [Board 表](../../bsp/board/zfevb_sr5e1e3/board_spi_config.h) 逻辑通道 0，对应 SPI4。TX 和 RX 默认都使用中断，可在板表中分别指定空闲 DMA2 通道。SDK 管理 DMA1，父仓 HAL 管理 DMA2。
 

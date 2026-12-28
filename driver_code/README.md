@@ -33,7 +33,7 @@ LAN8651 通过 [APP_SPI_LAN8651](../../app/spi_channels.h) 和 `Spi_Transfer()` 
 | 用途 | 控制器 | 引脚和方向 | 默认配置 |
 | --- | --- | --- | --- |
 | 调试串口 | UART3 | PE9 接收，PE10 发送 | 460800，8N1，IRQ 优先级 4 |
-| 数据存储 | 片内 Data Flash | 0x08F00000，64KB | 4×16KB 块，16 字节编程页，启动时解锁 |
+| 数据存储 | 片内 Data Flash | 0x08F00000，64KB | 4×16KB 块，16 字节编程页，默认不初始化存储服务 |
 | 三色灯 | TIM3 通道 1 至 3 | PG14 红，PG15 绿，PH0 蓝 | 亮度 0 至 100，启动时全灭 |
 | CAN | CAN1 | PA4 接收，PA5 发送 | 经典 CAN，1 Mbit/s，IRQ 优先级 4 |
 | 网络端口 | SPI4，AF5 | PG5 为 SCK，PG6 为 MISO，PG7 为 MOSI，PG8 为低有效 CS | 主机，模式 0，8 位，MSB 优先，SCK 上限 15 MHz，双向中断 |
