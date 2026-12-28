@@ -1,9 +1,9 @@
 /*
  * flash_config.c
  *
- * SR5E1 片内 Data Flash 后端 实现 flash_storage.h 服务
+ * SR5E1 片内 Data Flash 驱动，实现 flash_storage.h 中的接口。
  * 基于 SDK FLASH 驱动 (C55 SSD) 操作 0x08F00000 64KB 数据区 (4x16KB 块 高地址空间)
- * 递归互斥锁串行化单次调用与复合事务 原始接口与统一存储后端共用此锁
+ * 递归互斥锁串行化单次调用与复合事务。
  * 写入经 4 字节对齐暂存缓冲拼整 16 字节编程页 满足 SSD 对齐约束:
  *   dest % 8 == 0 (页地址天然满足)  (source | size) % 4 == 0 (暂存缓冲与页长满足)
  * 仅在调用 flash_storage_init() 时解锁数据块

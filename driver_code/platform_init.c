@@ -1,7 +1,9 @@
 #include "hal_platform.h"
 
+#include <stddef.h>
 #include <clock.h>
 #include <osal.h>
+#include <platform.h>
 #include <test_env.h>
 #include "sr5e1_internal.h"
 
@@ -16,5 +18,25 @@ hal_status_t hal_platform_init(void)
     {
         return HAL_STATUS_ERROR;
     }
+    return HAL_STATUS_OK;
+}
+
+hal_status_t hal_platform_get_reset_flags(hal_platform_reset_flags_t *flags)
+{
+    if (flags == NULL)
+    {
+        return HAL_STATUS_INVALID_PARAM;
+    }
+    flags->functional = RCC->FESR;
+    flags->destructive = RCC->DESR;
+    return HAL_STATUS_OK;
+}
+
+hal_status_t hal_platform_reset(void)
+{
+    /* 沿用 SR5E1 的功能复位请求，避免通过看门狗复位时锁存 FCCU 故障。 */
+    __DSB();
+    RCC->FSWRR = 0xF41B84D1UL;
+    __DSB();
     return HAL_STATUS_OK;
 }

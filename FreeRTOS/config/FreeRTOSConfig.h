@@ -8,7 +8,6 @@
  * 移植层       portable/GCC/ARM_CM4F (兼容 Cortex-M7 r1p0 SR5E1E3 无需 r0p1 错误补丁)
  * 内存方案     heap_4.c (动态分配 带碎片合并)
  *
- * 后续扩展内存管理 / 命令行等功能时 在此文件调整内核裁剪选项即可
  */
 
 #ifndef FREERTOS_CONFIG_H
@@ -27,7 +26,8 @@ extern uint32_t SystemCoreClock;                                                
 
 #define configUSE_PREEMPTION                    1                               // 抢占式调度
 #define configNUMBER_OF_CORES                   1                               // SR5E1 单核 Core1 PORT
-#define configSUPPORT_STATIC_ALLOCATION         1                               // 支持静态创建 (队列/任务 需提供空闲/定时器任务内存回调)
+#define configSUPPORT_STATIC_ALLOCATION         1                               // 支持静态队列和任务
+#define configKERNEL_PROVIDED_STATIC_MEMORY     1                               // 内核提供空闲、定时器任务的静态 TCB 和栈
 #define configUSE_PORT_OPTIMISED_TASK_SELECTION 1                               // 硬件前导零指令加速任务选择
 #define configUSE_QUEUE_SETS                    1                               // 队列集合
 #define configUSE_IDLE_HOOK                     0                               // 空闲钩子
@@ -38,7 +38,7 @@ extern uint32_t SystemCoreClock;                                                
 #define configMINIMAL_STACK_SIZE                ( ( unsigned short ) 512 )      // 空闲任务栈 512 字 = 2KB
 #define configTOTAL_HEAP_SIZE                   ( ( size_t ) ( 48 * 1024 ) )    // heap_4 总堆大小 48KB (SRAM1 共 128KB lwIP MEM 走此堆)
 #define configMAX_TASK_NAME_LEN                 ( 10 )                          // 任务名最大长度 含结束符
-#define configUSE_TRACE_FACILITY                1                               // 可视化跟踪 ps 命令 vTaskList 依赖
+#define configUSE_TRACE_FACILITY                1                               // 保留内核任务跟踪信息
 #define configUSE_16_BIT_TICKS                  0                               // 32 位节拍计数
 #define configIDLE_SHOULD_YIELD                 1                               // 空闲任务让出同优先级任务
 #define configUSE_MUTEXES                       1                               // 互斥量

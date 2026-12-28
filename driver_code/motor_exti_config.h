@@ -8,12 +8,9 @@
 #ifndef DRIVER_CODE_MOTOR_EXTI_CONFIG_H_
 #define DRIVER_CODE_MOTOR_EXTI_CONFIG_H_
 
-#include <platform.h>
-#include <exti.h>
+#include <stdint.h>
 
-#include "Config.h"
-
-void motor_exti_set_callback (void (*callback1)(void), void (callback2)(void));
+void motor_exti_set_callback (void (*callback1)(void), void (*callback2)(void));
 void motor_exti_interrupt_mode (uint8_t state);
 void motor_exti_init (void);
 

@@ -1,87 +1,51 @@
-/*
- * exti_config.c
- *
- *  Created on: 2024年2月28日
- *      Author: SEEKFREE_Teternal
- */
-
+/** @file motor_exti_config.c  保留原有电机保护入口，沿用板表中的两个上升沿输入。 */
 #include "motor_exti_config.h"
 
-//-------------------------------------------------------------------------------------------------------------------
-// 函数简介     外部中断回调 对应 MOTOR1-BREAK 信号
-// 参数说明     void            无参数
-// 返回参数     void            无返回值
-// 使用示例     
-// 备注信息     
-//-------------------------------------------------------------------------------------------------------------------
-static void motor1_break_callback (void)
+#include <stddef.h>
+#include "gpio_driver.h"
+
+enum { MOTOR1_BREAK_CHANNEL = 2U, MOTOR2_BREAK_CHANNEL = 3U };
+
+static Gpio_Callback volatile s_motor1;
+static Gpio_Callback volatile s_motor2;
+static bool s_bound1;
+static bool s_bound2;
+
+static void Motor1Break(void)
 {
+    Gpio_Callback callback = s_motor1;
+    if (callback != NULL) { callback(); }
 }
 
-//-------------------------------------------------------------------------------------------------------------------
-// 函数简介     外部中断回调 对应 MOTOR2-BREAK 信号
-// 参数说明     void            无参数
-// 返回参数     void            无返回值
-// 使用示例     
-// 备注信息     
-//-------------------------------------------------------------------------------------------------------------------
-static void motor2_break_callback (void)
+static void Motor2Break(void)
 {
+    Gpio_Callback callback = s_motor2;
+    if (callback != NULL) { callback(); }
 }
 
-static void (*motor_exti_motor1_break_callback) (void) = motor1_break_callback;
-static void (*motor_exti_motor2_break_callback) (void) = motor2_break_callback;
-
-//-------------------------------------------------------------------------------------------------------------------
-// 函数简介     中断设置回调函数
-// 参数说明     *callback1      回调函数指针
-// 参数说明     *callback2      回调函数指针
-// 返回参数     void            无返回值
-// 使用示例     
-// 备注信息     
-//-------------------------------------------------------------------------------------------------------------------
-void motor_exti_set_callback (void (*callback1)(void), void (callback2)(void))
+void motor_exti_set_callback(void (*callback1)(void), void (*callback2)(void))
 {
-    motor_exti_motor1_break_callback = (NULL == callback1) ? (motor1_break_callback) : (callback1);
-    motor_exti_motor2_break_callback = (NULL == callback2) ? (motor2_break_callback) : (callback2);
+    s_motor1 = callback1;
+    s_motor2 = callback2;
 }
 
-//-------------------------------------------------------------------------------------------------------------------
-// 函数简介     EXTI 中断模式
-// 参数说明     state       中断状态 0-禁用 1-使能
-// 返回参数     void
-// 使用示例     
-// 备注信息
-//-------------------------------------------------------------------------------------------------------------------
-void motor_exti_interrupt_mode (uint8_t state)
+static void SetInterrupt(uint16_t channel, bool enabled)
 {
-    if(state)
-    {
-        irq_enable(exti_dev_get_vector(EXTI_LINE_3));
-        irq_enable(exti_dev_get_vector(EXTI_LINE_5));
-    }
-    else
-    {
-        irq_disable(exti_dev_get_vector(EXTI_LINE_3));
-        irq_disable(exti_dev_get_vector(EXTI_LINE_5));
-    }
+    if (enabled) { (void)Gpio_EnableInterrupt(channel); }
+    else { (void)Gpio_DisableInterrupt(channel); }
 }
 
-//-------------------------------------------------------------------------------------------------------------------
-// 函数简介     外部中断初始化
-// 参数说明     void            无参数
-// 返回参数     void            无返回值
-// 使用示例     
-// 备注信息     
-//-------------------------------------------------------------------------------------------------------------------
-void motor_exti_init (void)
+void motor_exti_interrupt_mode(uint8_t state)
 {
-    exti_set_line(EXTI_LINE_3, EXTI_MODE_INTERRUPT, EXTI_TRIGGER_RISING);       // 中断 上升沿
-    exti_set_line(EXTI_LINE_5, EXTI_MODE_INTERRUPT, EXTI_TRIGGER_RISING);       // 中断 上升沿
+    if (s_bound1) { SetInterrupt(MOTOR1_BREAK_CHANNEL, state != 0U); }
+    if (s_bound2) { SetInterrupt(MOTOR2_BREAK_CHANNEL, state != 0U); }
+}
 
-    exti_set_port(EXTI_LINE_3, GPIO_PORT_I);                                    // 指向 I 口
-    exti_set_port(EXTI_LINE_5, GPIO_PORT_I);                                    // 指向 I 口
-
-    exti_set_irq(EXTI_LINE_3, IRQ_MIN_PRIORITY, motor_exti_motor1_break_callback);  // 指定引脚和中断
-    exti_set_irq(EXTI_LINE_5, IRQ_MIN_PRIORITY, motor_exti_motor2_break_callback);  // 指定引脚和中断
+void motor_exti_init(void)
+{
+    /* 两路独立绑定。只恢复本模块已取得的通道，占用冲突时不操作其他模块的中断。 */
+    if (s_bound1) { SetInterrupt(MOTOR1_BREAK_CHANNEL, true); }
+    else { s_bound1 = Gpio_InitHardware(MOTOR1_BREAK_CHANNEL, Motor1Break) == GPIO_OK; }
+    if (s_bound2) { SetInterrupt(MOTOR2_BREAK_CHANNEL, true); }
+    else { s_bound2 = Gpio_InitHardware(MOTOR2_BREAK_CHANNEL, Motor2Break) == GPIO_OK; }
 }

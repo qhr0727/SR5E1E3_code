@@ -40,7 +40,8 @@ BUILD_DRIVERS_GPIO             := 1
 BUILD_DRIVERS_UART             := 0
 BUILD_DRIVERS_CAN              := 0
 override BUILD_DRIVERS_SPI     := 0
-BUILD_DRIVERS_EXTI             := 1
+# 父仓 GPIO PORT 独占 EXTI0..15 的向量，SDK GPIO 仍用于上电引脚配置。
+override BUILD_DRIVERS_EXTI    := 0
 BUILD_DRIVERS_SARADC           := 1
 BUILD_DRIVERS_CORDIC           := 1
 BUILD_DRIVERS_FLASH            := 1
@@ -49,14 +50,13 @@ BUILD_DRIVERS_HRTIM            := 1
 BUILD_DRIVERS_TIM_TS           := 1
 override BUILD_DRIVERS_DMA     := 1
 
-PLATFORM_SRCS := driver_code/platform_init.c driver_code/board.c driver_code/system_boot.c \
-	driver_code/uart_config.c \
+PLATFORM_SRCS := driver_code/platform_init.c driver_code/system_boot.c \
+	driver_code/syscalls.c \
 	driver_code/flash_config.c \
 	driver_code/hrtim_pwm.c \
 	driver_code/sradc_sample.c \
 	driver_code/timts_pit.c \
 	driver_code/system_init.c \
-	driver_code/can_config.c \
 	driver_code/motor_exti_config.c
 
 APP_NAME := $(PROJECTNAME)
@@ -67,7 +67,7 @@ C_SRCS += $(PLATFORM_SRCS) $(PORTABLE_SRCS)
 # build system derives object paths from C_SRCS and cannot safely canonicalize
 # absolute files outside its checkout. vpath keeps those objects under this
 # child build directory while resolving the sources from COMMON_ROOT.
-PARENT_HAL_SRCS := sr5e1_port.c sr5e1_dma.c \
+PARENT_HAL_SRCS := sr5e1_port.c sr5e1_dma.c sr5e1_gpio.c \
 	sr5e1_spi_config.c sr5e1_spi_irq.c sr5e1_spi_transfer.c \
 	sr5e1_uart_config.c sr5e1_uart_manual.c sr5e1_uart_poll.c sr5e1_uart_transfer.c \
 	sr5e1_can.c sr5e1_can_config.c sr5e1_can_events.c sr5e1_can_frame.c \
@@ -76,7 +76,9 @@ PARENT_UART_SRCS := uart_callbacks.c uart_hw.c uart_registry.c \
 	uart_rx.c uart_rx_backend.c uart_rx_frontend.c uart_tx.c
 PARENT_CAN_SRCS := can_callbacks.c can_hw.c can_rx.c can_tx.c can.c
 PARENT_SPI_SRCS := spi.c spi_hw.c spi_callbacks.c
-PARENT_PORT_SRCS := $(PARENT_HAL_SRCS) $(PARENT_UART_SRCS) $(PARENT_CAN_SRCS) $(PARENT_SPI_SRCS)
+PARENT_GPIO_SRCS := gpio_hw.c
+PARENT_PORT_SRCS := $(PARENT_HAL_SRCS) $(PARENT_UART_SRCS) $(PARENT_CAN_SRCS) \
+    $(PARENT_SPI_SRCS) $(PARENT_GPIO_SRCS)
 
 vpath sr5e1_%.c $(COMMON_ROOT)/bsp/hal/sr5e1
 vpath uart_callbacks.c $(COMMON_ROOT)/drivers/uart
@@ -94,6 +96,7 @@ vpath can.c $(COMMON_ROOT)/drivers/can
 vpath spi.c $(COMMON_ROOT)/drivers/spi
 vpath spi_hw.c $(COMMON_ROOT)/drivers/spi
 vpath spi_callbacks.c $(COMMON_ROOT)/drivers/spi
+vpath gpio_hw.c $(COMMON_ROOT)/drivers/gpio
 
 C_SRCS += $(PARENT_PORT_SRCS)
 
@@ -111,7 +114,7 @@ PARENT_PORT_INCS := \
 	$(COMMON_ROOT)/common \
 	$(COMMON_ROOT)/data_struct/ringbuffer
 
-C_INCS += src-gen src-gen/sr5e1 driver_code protocol_code
+C_INCS += src-gen src-gen/sr5e1 driver_code
 # The V11 kernel includes its project configuration through the board-local path.
 C_OPTS += -include FreeRTOS/config/FreeRTOSConfig.h
 LIBS = -lm
@@ -120,15 +123,13 @@ include $(STELLAR_E_SDK_BUILD_SYSTEM_DIR)/StellarESDK.mk
 
 # SDK 默认将头文件目录开放给所有目标。按层限制可见范围，避免重新引入跨层依赖。
 RTOS_INCS := $(FREERTOS_INCS)
-$(TARGET_BUILD_DIR)/protocol_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(RTOS_INCS)
-$(TARGET_BUILD_DIR)/device_code/%.o: private C_INCS := $(PROTOCOL_INCS) $(DEVICE_INCS) $(RTOS_INCS)
-$(TARGET_BUILD_DIR)/user_code/%.o: private C_INCS := $(PROTOCOL_INCS) user_code $(COMMON_ROOT)/app $(RTOS_INCS)
+$(TARGET_BUILD_DIR)/$(LWIP_DIR)/%.o: private C_INCS := $(LWIP_INCS) $(RTOS_INCS)
 PARENT_APP_OBJS := $(addprefix $(TARGET_BUILD_DIR)/,$(PARENT_APP_SRCS:.c=.o))
-$(PARENT_APP_OBJS): private C_INCS := $(PARENT_APP_INCS) $(RTOS_INCS)
+$(PARENT_APP_OBJS) $(TARGET_BUILD_DIR)/driver_code/syscalls.o: private C_INCS := $(PARENT_APP_INCS) $(RTOS_INCS)
 # Board identity for the shared entry point. All board sources are always built.
 $(TARGET_BUILD_DIR)/main.o: private C_DEFS += BOARD_SR5E1E3
 $(addprefix $(TARGET_BUILD_DIR)/,$(LAN8651_SRCS:.c=.o)): private C_INCS += \
-    $(PROTOCOL_INCS) $(COMMON_ROOT)/$(TC6_DIR) $(COMMON_ROOT)/$(TC6_DIR)/libtc6
+    $(LWIP_INCS) $(COMMON_ROOT)/$(TC6_DIR) $(COMMON_ROOT)/$(TC6_DIR)/libtc6
 
 PARENT_PORT_OBJS := $(addprefix $(TARGET_BUILD_DIR)/,$(PARENT_PORT_SRCS:.c=.o))
 $(PARENT_PORT_OBJS): private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)
@@ -140,14 +141,12 @@ $(PARENT_HAL_OBJS): private C_OPTS := $(filter-out -include FreeRTOS/config/Free
 SDK_DMA_OBJ := $(TARGET_BUILD_DIR)/Modules/Drivers/System/DMA/src/dma.o
 $(TARGET_BUILD_DIR)/sr5e1_dma.o $(SDK_DMA_OBJ): private C_DEFS += SR5E1_DMA1_SDK=1
 $(PARENT_PORT_OBJS) $(SDK_DMA_OBJ): Makefile $(PLATFORM_MK)
-# The two platform adapters include both SDK board contracts and parent
-# Drivers. Give them the same parent-first search order as the PORT objects.
-$(TARGET_BUILD_DIR)/driver_code/uart_config.o \
-$(TARGET_BUILD_DIR)/driver_code/can_config.o \
+# Use the parent headers first for adapters sharing the parent Drivers or HAL.
 $(TARGET_BUILD_DIR)/driver_code/platform_init.o \
-$(TARGET_BUILD_DIR)/driver_code/board.o: private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)
+$(TARGET_BUILD_DIR)/driver_code/motor_exti_config.o: private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)
 
 # 修改本地编译选项后强制重新构建项目文件，避免沿用旧对象。
-$(addprefix $(TARGET_BUILD_DIR)/,$(PLATFORM_SRCS:.c=.o) $(PORTABLE_SRCS:.c=.o)): Makefile $(PLATFORM_MK) protocol_code/protocol.mk device_code/devices.mk
+$(addprefix $(TARGET_BUILD_DIR)/,$(PLATFORM_SRCS:.c=.o) $(PORTABLE_SRCS:.c=.o)): Makefile $(PLATFORM_MK)
+$(addprefix $(TARGET_BUILD_DIR)/,$(LWIP_SRCS:.c=.o) $(LAN8651_SRCS:.c=.o)): $(LWIP_MK)
 
 all: default-all

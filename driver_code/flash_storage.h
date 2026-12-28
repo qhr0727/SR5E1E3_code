@@ -1,7 +1,7 @@
 /*
  * flash_storage.h
  *
- * 片内 Data Flash 存储服务 (纯接口 由平台在 driver_code 实现)
+ * 片内 Data Flash 驱动接口，由同目录的 flash_config.c 实现。
  * 目标区域为 SR5E1 专用 64KB Data Flash (0x08F00000 4x16KB 块) 与代码 Flash 隔离
  * addr 为 Data Flash 内字节偏移 (0..65535) 不是绝对地址
  *
@@ -13,8 +13,8 @@
  * 返回值约定 0 成功 -1 失败 (未初始化亦 -1) 容量未就绪返回 0
  */
 
-#ifndef PROTOCOL_CODE_FLASH_STORAGE_H_
-#define PROTOCOL_CODE_FLASH_STORAGE_H_
+#ifndef DRIVER_CODE_FLASH_STORAGE_H_
+#define DRIVER_CODE_FLASH_STORAGE_H_
 
 #include <stdint.h>
 
@@ -27,9 +27,8 @@ uint32_t flash_storage_block_size  (void);                                    //
 uint32_t flash_storage_program_size(void);                                    // 16
 
 /* 事务锁: 读-改-擦-写等复合操作整段持有 内部单次 API 递归重入
- * 须同任务成对 acquire/release 单次读写/擦除无需调用 (内部已加锁)
- * 原始接口与统一存储后端共用此锁 复合事务期间单次调用被串行化 */
+ * 须同任务成对 acquire/release 单次读写/擦除无需调用 (内部已加锁) */
 int      flash_storage_acquire     (void);                                    // 0 成功 -1 未就绪
 void     flash_storage_release     (void);
 
-#endif /* PROTOCOL_CODE_FLASH_STORAGE_H_ */
+#endif /* DRIVER_CODE_FLASH_STORAGE_H_ */
