@@ -42,22 +42,10 @@ BUILD_DRIVERS_CAN              := 0
 override BUILD_DRIVERS_SPI     := 0
 # 父仓 GPIO PORT 独占 EXTI0..15 的向量，SDK GPIO 仍用于上电引脚配置。
 override BUILD_DRIVERS_EXTI    := 0
-BUILD_DRIVERS_SARADC           := 1
-BUILD_DRIVERS_CORDIC           := 1
-BUILD_DRIVERS_FLASH            := 1
-BUILD_DRIVERS_TIM              := 1
-BUILD_DRIVERS_HRTIM            := 1
-BUILD_DRIVERS_TIM_TS           := 1
 override BUILD_DRIVERS_DMA     := 1
 
 PLATFORM_SRCS := driver_code/platform_init.c driver_code/system_boot.c \
-	driver_code/syscalls.c \
-	driver_code/flash_config.c \
-	driver_code/hrtim_pwm.c \
-	driver_code/sradc_sample.c \
-	driver_code/timts_pit.c \
-	driver_code/system_init.c \
-	driver_code/motor_exti_config.c
+	driver_code/syscalls.c
 
 APP_NAME := $(PROJECTNAME)
 
@@ -137,13 +125,12 @@ $(PARENT_PORT_OBJS): private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)
 # Keep that implicit dependency out of the parent HAL.
 PARENT_HAL_OBJS := $(addprefix $(TARGET_BUILD_DIR)/,$(PARENT_HAL_SRCS:.c=.o))
 $(PARENT_HAL_OBJS): private C_OPTS := $(filter-out -include FreeRTOS/config/FreeRTOSConfig.h,$(C_OPTS))
-# SDK TIM and SARADC own DMA1. Parent HAL owns DMA2, including SPI and UART.
+# DMA1 remains reserved for the SDK. Parent HAL owns DMA2, including SPI and UART.
 SDK_DMA_OBJ := $(TARGET_BUILD_DIR)/Modules/Drivers/System/DMA/src/dma.o
 $(TARGET_BUILD_DIR)/sr5e1_dma.o $(SDK_DMA_OBJ): private C_DEFS += SR5E1_DMA1_SDK=1
 $(PARENT_PORT_OBJS) $(SDK_DMA_OBJ): Makefile $(PLATFORM_MK)
-# Use the parent headers first for adapters sharing the parent Drivers or HAL.
-$(TARGET_BUILD_DIR)/driver_code/platform_init.o \
-$(TARGET_BUILD_DIR)/driver_code/motor_exti_config.o: private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)
+# Use the parent HAL headers first for platform initialization.
+$(TARGET_BUILD_DIR)/driver_code/platform_init.o: private C_INCS := $(PARENT_PORT_INCS) $(C_INCS)
 
 # 修改本地编译选项后强制重新构建项目文件，避免沿用旧对象。
 $(addprefix $(TARGET_BUILD_DIR)/,$(PLATFORM_SRCS:.c=.o) $(PORTABLE_SRCS:.c=.o)): Makefile $(PLATFORM_MK)
